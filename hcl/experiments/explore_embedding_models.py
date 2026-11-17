@@ -8,11 +8,12 @@ from sklearn.cluster import AgglomerativeClustering
 from sklearn.pipeline import Pipeline
 
 from hcl.baselines import VonMisesFisherMixture
+from hcl.core import HclHAC
 from hcl.definitions import ROOT_DIR
 from hcl.entity import DatasetManager, TextDatasets
 from hcl.entity.clusterer import Clusterer
 from hcl.entity.dataset import DatasetFactory
-from hcl.experiments.methods import METHODS
+from hcl.experiments.methods import HCL_VARIANT_NAMES, METHODS
 from hcl.utils import evaluate
 from hcl.utils.config import get_config
 from hcl.utils.data import random_subset
@@ -50,6 +51,8 @@ def run(
         clusterer_name = f"{clusterer.__class__.__name__}_{clusterer.posterior_type}"
     elif isinstance(clusterer, Pipeline):
         clusterer_name = "_".join([name for name, _ in clusterer.steps])
+    elif isinstance(clusterer, HclHAC):
+        clusterer_name = HCL_VARIANT_NAMES[clusterer.linkage_fn]
     else:
         clusterer_name = clusterer.__class__.__name__
     result = evaluate(clusterer, dataset_name, x, y, clusterer_name)

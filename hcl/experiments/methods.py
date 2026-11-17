@@ -8,6 +8,14 @@ from hcl.core import HclHAC
 METHODS = [
     ("HclHAC", lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, **kwargs)),
     (
+        "SphericalWard",
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="spherical_ward", **kwargs),
+    ),
+    (
+        "GaussianVII",
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="gaussian_vii", **kwargs),
+    ),
+    (
         "Ward",
         lambda n_clusters, **kwargs: AgglomerativeClustering(
             n_clusters=n_clusters,
@@ -76,3 +84,7 @@ METHODS = [
         ),
     ),
 ]
+
+
+# Result names of HclHAC variants (all share the HclHAC class)
+HCL_VARIANT_NAMES = {"hcl": "HclHAC", "spherical_ward": "SphericalWard", "gaussian_vii": "GaussianVII"}

@@ -20,11 +20,13 @@ LATEX_PREAMBLE = "\n".join(
     ]
 )
 
-COLUMN_WIDTH_PT = 232.75394
-COLUMN_SEP_PT = 22.31
-TEXT_HEIGHT_PT = 666.0
+# JMLR layout (jmlr2e.sty): single column, \textwidth = 6in, \textheight = 8.5in.
+# figure_scale converts "pt" with 72 per inch (PostScript points), not TeX's 72.27.
+COLUMN_WIDTH_PT = 6.0 * 72
+COLUMN_SEP_PT = 0.0
+TEXT_HEIGHT_PT = 8.5 * 72
 
-PUBLICATION_FONT_SIZE_PT = 8
+PUBLICATION_FONT_SIZE_PT = 9
 DEFAULT_FIGURE_ASPECT = 3 / 4
 SQUARE_FIGURE_ASPECT = 1.0
 
@@ -37,6 +39,8 @@ DATASET_ORDER = ["DBPedia", "BuiltBenchP2P", "ClusTREC-Covid", "Wikicities"]
 CLUSTERER_LABELS: dict[str, str] = {
     "HclHAC": "HCL",
     "AgglomerativeClustering_ward": "Ward",
+    "SphericalWard": "Spherical Ward",
+    "GaussianVII": "Gaussian VII",
     "AgglomerativeClustering_single": "Single",
     "AgglomerativeClustering_average": "Average",
     "AgglomerativeClustering_complete": "Complete",
@@ -52,6 +56,8 @@ CLUSTERER_LABELS: dict[str, str] = {
 CLUSTERER_COLORS: dict[str, str] = {
     "HCL": "009E73",
     "Ward": "D55E00",
+    "Spherical Ward": "F0A070",
+    "Gaussian VII": "4B4B9E",
     "Single": "999999",
     "Average": "E69F00",
     "Complete": "56B4E9",
@@ -66,6 +72,8 @@ CLUSTERER_COLORS: dict[str, str] = {
 CLUSTERER_TIKZ_MARKS: dict[str, str] = {
     "HCL": "*",
     "Ward": "square*",
+    "Spherical Ward": "square",
+    "Gaussian VII": "diamond",
     "Single": "otimes*",
     "Average": "triangle*",
     "Complete": "diamond*",

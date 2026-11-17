@@ -18,7 +18,7 @@ from hcl.plotting.consts import (
     save_figure,
     setup_publication_style,
 )
-from hcl.plotting.latex_table import style_top3_latex
+from hcl.plotting.latex_table import grouped_top3_latex, style_top3_latex
 
 
 def _compute_v_measure_auc_table(df: pd.DataFrame, metric: str = "v_measure_effective") -> pd.DataFrame:
@@ -46,6 +46,10 @@ def main():
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_dimensions.csv")
+    baselines_path = ROOT_DIR / "results" / "data" / "explore_dimensions_baselines.csv"
+    if baselines_path.exists():
+        df = pd.concat([df, pd.read_csv(baselines_path)], ignore_index=True)
+    df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df["v_measure_effective"] = df["v_measure"] * (1 - df["noise_fraction"])
     df = (
@@ -147,6 +151,18 @@ def main():
         ROOT_DIR / "results" / "tables" / "dimensions_v_measure_effective_auc.tex", "w", encoding="utf-8"
     ) as file:
         file.write(auc_table_latex)
+    write_combined_auc_table(df)
+
+
+def write_combined_auc_table(df: pd.DataFrame) -> None:
+    """AUC of V-Measure, AMI and ARI over the reduction factors, grouped per algorithm.
+
+    For HDBSCAN+, AMI/ARI assign noise points to the nearest cluster (identical to ami/ari for methods without noise).
+    """
+    metrics = {"V": "v_measure_effective", "AMI": "ami_nearest", "ARI": "ari_nearest"}
+    tables = {label: _compute_v_measure_auc_table(df, metric=metric) for label, metric in metrics.items()}
+    path = ROOT_DIR / "results" / "tables" / "dimensions_metrics_auc.tex"
+    path.write_text(grouped_top3_latex(tables), encoding="utf-8")
 
 
 if __name__ == "__main__":

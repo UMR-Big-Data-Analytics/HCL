@@ -1,0 +1,39 @@
+import os
+
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt
+
+from hcl.definitions import ROOT_DIR
+from hcl.plotting.consts import categorical_palette, figure_size, save_figure, setup_publication_style
+
+
+def main():
+    setup_publication_style()
+    os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
+    df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_scalability.csv")
+    stats = df.groupby(["linkage", "n"])["runtime_s"].agg(["mean", "std"]).reset_index()
+    palette = categorical_palette(sorted(stats["linkage"].unique()))
+
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=0.75, scale=0.5), layout="constrained")
+    for linkage, frame in stats.groupby("linkage"):
+        slope = np.polyfit(np.log(frame["n"]), np.log(frame["mean"]), 1)[0]
+        ax.errorbar(
+            frame["n"],
+            frame["mean"],
+            yerr=frame["std"],
+            marker="o",
+            color=palette[linkage],
+            label=f"{linkage}: {slope:.2f}",
+        )
+        print(f"{linkage}: log-log slope {slope:.2f}")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("$n$")
+    ax.set_ylabel("Runtime [s]")
+    ax.legend(title="Log-log slope", loc="lower right")
+    save_figure(fig, ROOT_DIR / "results" / "plots" / "scalability.pdf")
+
+
+if __name__ == "__main__":
+    main()

@@ -113,3 +113,46 @@ def style_top3_latex(
         latex = latex.replace("\n\\textbf{Mean} &", "\n\\midrule\n\\textbf{Mean} &", 1)
 
     return latex
+
+
+TOP3_STYLES = (r"\textbf{{\uline{{{}}}}}", r"\textbf{{\dashuline{{{}}}}}", r"\textbf{{\dotuline{{{}}}}}")
+
+
+def grouped_top3_latex(
+    tables: dict[str, pd.DataFrame], *, index_name: str = "Dataset", mean_index: str = "Mean"
+) -> str:
+    """Render several metric tables (same rows and algorithm columns) as one table with one column group per algorithm.
+
+    The top-3 values per row are marked separately for each metric; a *mean_index* row is preceded by a ``\\midrule``.
+    """
+    metric_labels = list(tables)
+    rounded = {label: table.round(3) for label, table in tables.items()}
+    first = rounded[metric_labels[0]]
+    algorithms = list(first.columns)
+    n_metrics = len(metric_labels)
+    lines = [
+        # vertical rule between the column groups of the algorithms
+        r"\begin{tabular}{l" + "|".join(["c" * n_metrics] * len(algorithms)) + "}",
+        r"\toprule",
+        " & "
+        + " & ".join(rf"\multicolumn{{{n_metrics}}}{{c}}{{{_render_label(str(a))}}}" for a in algorithms)
+        + r" \\",
+        " ".join(rf"\cmidrule(lr){{{2 + n_metrics * i}-{1 + n_metrics * (i + 1)}}}" for i in range(len(algorithms))),
+        f"{index_name} & " + " & ".join([" & ".join(metric_labels)] * len(algorithms)) + r" \\",
+        r"\midrule",
+    ]
+    for row in first.index:
+        if row == mean_index:
+            lines.append(r"\midrule")
+        top3 = {label: rounded[label].loc[row].drop_duplicates().nlargest(3).tolist() for label in metric_labels}
+        cells = []
+        for algorithm in algorithms:
+            for label in metric_labels:
+                value = rounded[label].loc[row, algorithm] + 0.0
+                cell = f"{value:.3f}".replace("0.", ".", 1).replace("-.000", ".000")
+                rank = top3[label].index(value) if value in top3[label] else None
+                cells.append(TOP3_STYLES[rank].format(cell) if rank is not None else cell)
+        row_label = r"\textbf{Mean}" if row == mean_index else _render_label(str(row))
+        lines.append(f"{row_label} & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines)

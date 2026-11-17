@@ -174,7 +174,13 @@ class TextDatasets(Enum):
     }
     """
     BUILT_BENCH_CLUSTERING_P2P = DatasetInfo("mehrzad-shahin/BuiltBench-clustering-p2p", "BuiltBenchP2P")
+    BLURBS_CLUSTERING_P2P = DatasetInfo("slvnwhrl/blurbs-clustering-p2p", "BlurbsClusteringP2P")
+    DUTCH_NEWS_ARTICLES_CLUSTERING_P2P = DatasetInfo("clips/mteb-nl-news-articles-cls", "DutchNewsArticleClusteringP2P")
     EMOTION = DatasetInfo("mteb/emotion", "Emotion")
+    # Hold-out datasets, only used to select gamma (not part of the evaluation)
+    MEDRXIV_CLUSTERING_P2P = DatasetInfo("mteb/medrxiv-clustering-p2p", "MedrxivClusteringP2P")
+    EIGHT_TAGS_CLUSTERING = DatasetInfo("PL-MTEB/8tags-clustering", "8TagsClustering")
+    SWEDN_CLUSTERING_P2P = DatasetInfo("mteb/SwednClusteringP2P", "SwednClusteringP2P")
     """
     @misc{lef23,
       author = {Lefebvre-Brossard, Antoine and Gazaille, Stephane and Desmarais, Michel C.},
@@ -212,6 +218,14 @@ class TextDatasets(Enum):
     """
     TWENTY_NEWSGROUPS = DatasetInfo("sklearn/20newsgroups", "20Newsgroups")
 
+
+HOLDOUT_DATASETS = [
+    TextDatasets.MEDRXIV_CLUSTERING_P2P,
+    TextDatasets.EIGHT_TAGS_CLUSTERING,
+    TextDatasets.SWEDN_CLUSTERING_P2P,
+]
+# Random subsample (fixed seed) drawn before embedding to keep the hold-out embeddings cheap
+HOLDOUT_MAX_DOCUMENTS = 5000
 
 custom_text_dataset_properties = {
     TextDatasets.CLUSTREC_COVID: {"text": "title", "label": "topic_id", "subset": "ClusTREC-Covid"},
@@ -381,6 +395,8 @@ class DatasetManager:
             return DatasetManager.get_20newsgroups_embedding(encoding_model)
         elif name in custom_datasets:
             return DatasetManager.get_custom_dataset(dataset, encoding_model)
+        elif dataset in HOLDOUT_DATASETS:
+            return DatasetManager.get_mteb_clustering_data(name, encoding_model, max_documents=HOLDOUT_MAX_DOCUMENTS)
         else:
             return DatasetManager.get_mteb_clustering_data(name, encoding_model)
 
@@ -427,6 +443,7 @@ class DatasetManager:
         custom_label_col: str | None = None,
         custom_splits: list[str] | None = None,
         subset: str | None = None,
+        max_documents: int | None = None,
     ) -> TextDataset:
         cached_dataset = DatasetManager._get_cached_dataset(dataset_name, model)
         if cached_dataset is not None:
@@ -495,6 +512,10 @@ class DatasetManager:
                 f"texts={len(all_sentences)}, labels={len(encoded_labels)}"
             )
 
-        return TextDataset.get(
-            all_sentences, np.array(encoded_labels, dtype=np.int64), name=dataset_name, encoding_model=model
-        )
+        labels = np.array(encoded_labels, dtype=np.int64)
+        if max_documents is not None and len(all_sentences) > max_documents:
+            idx = np.sort(np.random.default_rng(0).choice(len(all_sentences), max_documents, replace=False))
+            all_sentences = [all_sentences[i] for i in idx]
+            labels = labels[idx]
+
+        return TextDataset.get(all_sentences, labels, name=dataset_name, encoding_model=model)

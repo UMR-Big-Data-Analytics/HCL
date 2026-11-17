@@ -11,7 +11,6 @@ from hcl.definitions import ROOT_DIR
 from hcl.plotting.consts import (
     CLUSTERER_LABELS,
     DATASET_ORDER,
-    DEFAULT_FIGURE_ASPECT,
     MODEL_LABELS,
     categorical_palette,
     clusterer_label_order,
@@ -28,7 +27,12 @@ from hcl.plotting.latex_table import style_top3_latex
 
 def _prepare_embedding_model_df() -> pd.DataFrame:
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models.csv")
+    baselines_path = ROOT_DIR / "results" / "data" / "explore_baselines.csv"
+    if baselines_path.exists():
+        df = pd.concat([df, pd.read_csv(baselines_path)], ignore_index=True)
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
+    # Results produced before the method was renamed from vMF to HCL.
+    df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
     df["model_label"] = df["model_name"].map(MODEL_LABELS).fillna(df["model_name"])
     df["v_measure_effective"] = df["v_measure"] * (1 - df["noise_fraction"])
@@ -144,6 +148,8 @@ def _plot_grid(df: pd.DataFrame, *, normalize: bool, filename: str) -> None:
 def embedding_models_over_k():
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models_k.csv")
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
+    # Results produced before the method was renamed from vMF to HCL.
+    df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
     df["model_label"] = df["model_name"].map(MODEL_LABELS).fillna(df["model_name"])
 
@@ -181,7 +187,7 @@ def _plot_level_and_order(df: pd.DataFrame) -> None:
     )
 
     fig = plt.figure(
-        figsize=figure_size(columns=2, aspect=DEFAULT_FIGURE_ASPECT * 0.5, scale=0.8),
+        figsize=figure_size(columns=1, aspect=0.45, scale=1.0),
         layout="constrained",
     )
     left, right = fig.subplots(1, 2)

@@ -1,3 +1,4 @@
+import argparse
 import os
 from typing import Any
 
@@ -7,15 +8,18 @@ from sklearn.cluster import AgglomerativeClustering
 from sklearn.pipeline import Pipeline
 
 from hcl.baselines import VonMisesFisherMixture
+from hcl.core import HclHAC
 from hcl.definitions import ROOT_DIR
 from hcl.entity import DatasetFactory, DatasetManager
 from hcl.entity.clusterer import Clusterer
-from hcl.experiments.methods import METHODS
+from hcl.experiments.methods import HCL_VARIANT_NAMES, METHODS
 from hcl.functions import normalize
 from hcl.utils import evaluate
 from hcl.utils.config import get_config
 from hcl.utils.data import prepare_data
 from hcl.utils.parallel import gather, task
+
+OUTPUT = "explore_dimensions.csv"
 
 
 @task
@@ -28,6 +32,8 @@ def run(
         clusterer_name = f"{clusterer.__class__.__name__}_{clusterer.posterior_type}"
     elif isinstance(clusterer, Pipeline):
         clusterer_name = "_".join([name for name, _ in clusterer.steps])
+    elif isinstance(clusterer, HclHAC):
+        clusterer_name = HCL_VARIANT_NAMES[clusterer.linkage_fn]
     else:
         clusterer_name = clusterer.__class__.__name__
     result = evaluate(clusterer, dataset_name, x, y, clusterer_name)
@@ -35,6 +41,14 @@ def run(
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--methods", nargs="*", default=None, help="Subset of METHODS to run (default: all)")
+    parser.add_argument("--output", default="explore_dimensions.csv")
+    args = parser.parse_args()
+    methods = [(name, factory) for name, factory in METHODS if args.methods is None or name in args.methods]
+    global OUTPUT
+    OUTPUT = args.output
+
     config = get_config()
     jobs = []
     model_name = "intfloat/multilingual-e5-large"
@@ -43,7 +57,7 @@ def main():
     hdbscan_params = pd.read_csv(ROOT_DIR / "results" / "data" / "hdbscan_params.csv")
     first = True
 
-    n_jobs = len(config["datasets"]) * n_splits * len(reduction_factors) * len(METHODS)
+    n_jobs = len(config["datasets"]) * n_splits * len(reduction_factors) * len(methods)
     completed_jobs = 0
 
     for dataset_name in config["datasets"]:
@@ -57,7 +71,7 @@ def main():
                 x_red = x[:, : int(x.shape[1] * reduction_factor)]
                 x_red = normalize(x_red)
                 k = np.unique(y).shape[0]
-                for method_name, method_factory in METHODS:
+                for method_name, method_factory in methods:
                     if method_name == "HDBSCAN":
                         method = method_factory(-1, min_cluster_size=min_cluster_size)
                     else:
@@ -79,9 +93,9 @@ def write_intermediate_results(results: list[dict], first: bool):
     df = pd.DataFrame(results)
     os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
     if first:
-        df.to_csv(ROOT_DIR / "results" / "data" / "explore_dimensions.csv", index=False)
+        df.to_csv(ROOT_DIR / "results" / "data" / OUTPUT, index=False)
     else:
-        df.to_csv(ROOT_DIR / "results" / "data" / "explore_dimensions.csv", index=False, mode="a", header=False)
+        df.to_csv(ROOT_DIR / "results" / "data" / OUTPUT, index=False, mode="a", header=False)
 
 
 if __name__ == "__main__":
