@@ -16,6 +16,7 @@ from hcl.core import hcl_hac
 from hcl.definitions import ROOT_DIR
 from hcl.entity import DatasetManager
 from hcl.entity.dataset import DatasetFactory
+from hcl.experiments.methods import DEFAULT_GAMMA
 from hcl.functions import normalize
 from hcl.utils.data import random_subset
 
@@ -23,8 +24,8 @@ MODEL = "intfloat/multilingual-e5-large"
 SIZES = [1000, 2000, 4000, 8000, 16000]
 REPEATS = 3
 LINKAGES = {
-    "HCL": ("hcl", 0.075, "generic"),
-    "HCL (heap)": ("hcl", 0.075, "heap"),
+    "HCL": ("hcl", DEFAULT_GAMMA, "generic"),
+    "HCL (heap)": ("hcl", DEFAULT_GAMMA, "heap"),
     "Ward (generic)": ("ward", 0.0, "generic"),
     "Ward (NN-chain)": ("ward", 0.0, "nn_chain"),
 }

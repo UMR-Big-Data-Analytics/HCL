@@ -22,7 +22,7 @@ X = np.asarray(...)
 
 clusterer = HclHAC(
     n_clusters=10,
-    gamma=0.075,
+    gamma=0.1,
 )
 labels = clusterer.fit_predict(X)
 ```

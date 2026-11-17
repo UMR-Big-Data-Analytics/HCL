@@ -25,7 +25,13 @@ def main():
         TextDatasets.WIKICITIES,
     ]
     dataset_names = [dataset.value.technical_name for dataset in datasets]
-    df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_hcl_ward.csv")
+    data_dir = ROOT_DIR / "results" / "data"
+    if (data_dir / "explore_hcl_ward.csv").exists():
+        df = pd.read_csv(data_dir / "explore_hcl_ward.csv")
+    else:
+        # Results produced before the method was renamed from vMF to HCL.
+        df = pd.read_csv(data_dir / "explore_vmf_ward.csv")
+        df = df.rename(columns=lambda column: column.replace("vmf_", "hcl_"))
     df["dataset_name"] = df["dataset_name"].astype(str)
     df = df[df["dataset_name"].isin(dataset_names)]
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
@@ -43,7 +49,7 @@ def main():
     marker_map = {lab: marker_cycle[i % len(marker_cycle)] for i, lab in enumerate(labels)}
     palette = {label: DATASET_PALETTE[label] for label in labels}
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.8), layout="constrained")
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.55), layout="constrained")
 
     sns.lineplot(
         data=plot_df,
@@ -74,7 +80,7 @@ def main():
 
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.8), layout="constrained")
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.55), layout="constrained")
     df_skew = df.groupby(["dataset_label", "gamma"], as_index=False).mean(numeric_only=True)
     df_skew = df_skew[df_skew["gamma"] <= 0.1]
 
