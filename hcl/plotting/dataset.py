@@ -21,6 +21,7 @@ from hcl.plotting.consts import (
     save_figure,
     setup_publication_style,
 )
+from hcl.plotting.embedding_models import _save_critdd_diagram
 from hcl.plotting.latex_table import grouped_top3_latex, style_top3_latex
 
 LANDSCAPE_ASPECT = 1 / np.sqrt(2)
@@ -130,21 +131,20 @@ def _write_metric_latex_table(
         f.write(appendix_latex)
 
 
-COMBINED_METRICS = {"v_measure_effective": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+# For HDBSCAN+, the *_nearest metrics assign noise points to the nearest cluster; for all other methods they are
+# identical to the plain metrics.
+METRICS = {"v_measure_effective": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+TABLE_LABELS = {"v_measure_effective": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
 
 
 def _write_combined_metric_table(df: pd.DataFrame) -> None:
-    """Per-dataset table with V-Measure, AMI and ARI grouped per algorithm; top-3 per row and metric are marked.
-
-    For HDBSCAN+, AMI/ARI assign noise points to the nearest cluster (identical to ami/ari for methods without noise).
-    """
     dataset_order = sorted(df["dataset_label"].unique())
     clusterer_order = _clusterer_order(df)
     tables = {
         label: df.pivot_table(index="dataset_label", columns="clusterer_label", values=metric, aggfunc="mean").reindex(
             index=dataset_order, columns=clusterer_order
         )
-        for metric, label in COMBINED_METRICS.items()
+        for metric, label in TABLE_LABELS.items()
     }
     for table in tables.values():
         table.loc["Mean"] = table.mean(axis=0)
@@ -227,21 +227,12 @@ def _write_critical_difference_diagram(
 
 
 def _write_metrics_critical_difference_diagram(df: pd.DataFrame) -> None:
-    """One row per metric (V-Measure, AMI, ARI); blocks are the datasets (scores averaged over the splits)."""
-    from hcl.plotting.embedding_models import _save_critdd_diagram
-
     clusterer_order = _clusterer_order(df)
-    scores = [_metric_scores(df, metric=metric, metric_label=label).to_numpy() for metric, label in CD_METRICS.items()]
+    scores = [_metric_scores(df, metric=metric, metric_label=label).to_numpy() for metric, label in METRICS.items()]
     diagram = Diagrams(
-        scores, diagram_names=list(CD_METRICS.values()), treatment_names=clusterer_order, maximize_outcome=True
+        scores, diagram_names=list(METRICS.values()), treatment_names=clusterer_order, maximize_outcome=True
     )
     _save_critdd_diagram(diagram, "datasets_metrics_cd_2d.pdf", clusterer_order)
-    for metric_label, single in zip(CD_METRICS.values(), diagram.diagrams, strict=True):
-        print(metric_label, dict(zip(clusterer_order, np.round(single.average_ranks, 2).tolist(), strict=True)))
-        print("  groups", single.get_groups(alpha=0.05, adjustment="holm"))
-
-
-CD_METRICS = {"v_measure_effective": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
 
 
 def _metric_scores(
@@ -318,12 +309,6 @@ def main() -> None:
     os.makedirs(ROOT_DIR / "results" / "tables", exist_ok=True)
 
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_datasets.csv")
-    # Additional baselines (same splits); only the multi-e5-large runs belong to this experiment
-    baselines_path = ROOT_DIR / "results" / "data" / "explore_baselines.csv"
-    if baselines_path.exists():
-        baselines = pd.read_csv(baselines_path)
-        baselines = baselines[baselines["model_name"] == "intfloat/multilingual-e5-large"].drop(columns="model_name")
-        df = pd.concat([df, baselines], ignore_index=True)
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
@@ -362,7 +347,7 @@ def main() -> None:
     )
     _write_metrics_critical_difference_diagram(df)
     for metric in ("ami_nearest", "ari_nearest"):
-        _write_2d_critical_difference_diagram(df, metric=metric, metric_label=CD_METRICS[metric])
+        _write_2d_critical_difference_diagram(df, metric=metric, metric_label=METRICS[metric])
 
 
 if __name__ == "__main__":

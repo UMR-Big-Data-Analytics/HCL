@@ -27,9 +27,6 @@ from hcl.plotting.latex_table import style_top3_latex
 
 def _prepare_embedding_model_df() -> pd.DataFrame:
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models.csv")
-    baselines_path = ROOT_DIR / "results" / "data" / "explore_baselines.csv"
-    if baselines_path.exists():
-        df = pd.concat([df, pd.read_csv(baselines_path)], ignore_index=True)
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     # Results produced before the method was renamed from vMF to HCL.
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})

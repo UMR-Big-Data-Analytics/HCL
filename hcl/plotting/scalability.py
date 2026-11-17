@@ -26,7 +26,6 @@ def main():
             color=palette[linkage],
             label=f"{linkage}: {slope:.2f}",
         )
-        print(f"{linkage}: log-log slope {slope:.2f}")
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("$n$")

@@ -121,17 +121,13 @@ TOP3_STYLES = (r"\textbf{{\uline{{{}}}}}", r"\textbf{{\dashuline{{{}}}}}", r"\te
 def grouped_top3_latex(
     tables: dict[str, pd.DataFrame], *, index_name: str = "Dataset", mean_index: str = "Mean"
 ) -> str:
-    """Render several metric tables (same rows and algorithm columns) as one table with one column group per algorithm.
-
-    The top-3 values per row are marked separately for each metric; a *mean_index* row is preceded by a ``\\midrule``.
-    """
+    """One table with a column group per algorithm and the top-3 values marked per row and metric."""
     metric_labels = list(tables)
     rounded = {label: table.round(3) for label, table in tables.items()}
     first = rounded[metric_labels[0]]
     algorithms = list(first.columns)
     n_metrics = len(metric_labels)
     lines = [
-        # vertical rule between the column groups of the algorithms
         r"\begin{tabular}{l" + "|".join(["c" * n_metrics] * len(algorithms)) + "}",
         r"\toprule",
         " & "

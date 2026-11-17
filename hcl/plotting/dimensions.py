@@ -46,9 +46,6 @@ def main():
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_dimensions.csv")
-    baselines_path = ROOT_DIR / "results" / "data" / "explore_dimensions_baselines.csv"
-    if baselines_path.exists():
-        df = pd.concat([df, pd.read_csv(baselines_path)], ignore_index=True)
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df["v_measure_effective"] = df["v_measure"] * (1 - df["noise_fraction"])
@@ -155,10 +152,6 @@ def main():
 
 
 def write_combined_auc_table(df: pd.DataFrame) -> None:
-    """AUC of V-Measure, AMI and ARI over the reduction factors, grouped per algorithm.
-
-    For HDBSCAN+, AMI/ARI assign noise points to the nearest cluster (identical to ami/ari for methods without noise).
-    """
     metrics = {"V": "v_measure_effective", "AMI": "ami_nearest", "ARI": "ari_nearest"}
     tables = {label: _compute_v_measure_auc_table(df, metric=metric) for label, metric in metrics.items()}
     path = ROOT_DIR / "results" / "tables" / "dimensions_metrics_auc.tex"

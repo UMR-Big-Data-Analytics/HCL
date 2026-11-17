@@ -4,7 +4,6 @@ EXPERIMENT_MODULES = [
     "hcl.experiments.explore_datasets",
     "hcl.experiments.explore_dimensions",
     "hcl.experiments.explore_embedding_models",
-    "hcl.experiments.explore_baselines",
     "hcl.experiments.explore_scalability",
     "hcl.experiments.explore_gamma",
     "hcl.experiments.explore_gamma_holdout",

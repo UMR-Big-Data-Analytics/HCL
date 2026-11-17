@@ -177,7 +177,7 @@ class TextDatasets(Enum):
     BLURBS_CLUSTERING_P2P = DatasetInfo("slvnwhrl/blurbs-clustering-p2p", "BlurbsClusteringP2P")
     DUTCH_NEWS_ARTICLES_CLUSTERING_P2P = DatasetInfo("clips/mteb-nl-news-articles-cls", "DutchNewsArticleClusteringP2P")
     EMOTION = DatasetInfo("mteb/emotion", "Emotion")
-    # Hold-out datasets, only used to select gamma (not part of the evaluation)
+    # Hold-out datasets for selecting gamma
     MEDRXIV_CLUSTERING_P2P = DatasetInfo("mteb/medrxiv-clustering-p2p", "MedrxivClusteringP2P")
     EIGHT_TAGS_CLUSTERING = DatasetInfo("PL-MTEB/8tags-clustering", "8TagsClustering")
     SWEDN_CLUSTERING_P2P = DatasetInfo("mteb/SwednClusteringP2P", "SwednClusteringP2P")
@@ -224,7 +224,7 @@ HOLDOUT_DATASETS = [
     TextDatasets.EIGHT_TAGS_CLUSTERING,
     TextDatasets.SWEDN_CLUSTERING_P2P,
 ]
-# Random subsample (fixed seed) drawn before embedding to keep the hold-out embeddings cheap
+HOLDOUT_MODEL = "intfloat/multilingual-e5-large"
 HOLDOUT_MAX_DOCUMENTS = 5000
 
 custom_text_dataset_properties = {

@@ -5,6 +5,7 @@ import subprocess
 from collections.abc import Generator
 
 from hcl.definitions import ROOT_DIR
+from hcl.entity.dataset import HOLDOUT_DATASETS, HOLDOUT_MODEL
 
 
 def iterator() -> Generator[tuple[str, str]]:
@@ -14,6 +15,8 @@ def iterator() -> Generator[tuple[str, str]]:
     for model in config["models"]:
         for dataset_id in config["datasets"]:
             yield model, dataset_id
+    for dataset in HOLDOUT_DATASETS:
+        yield HOLDOUT_MODEL, dataset.value.technical_name
 
 
 def parse_args() -> argparse.Namespace:

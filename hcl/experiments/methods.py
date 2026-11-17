@@ -86,5 +86,4 @@ METHODS = [
 ]
 
 
-# Result names of HclHAC variants (all share the HclHAC class)
 HCL_VARIANT_NAMES = {"hcl": "HclHAC", "spherical_ward": "SphericalWard", "gaussian_vii": "GaussianVII"}

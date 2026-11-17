@@ -1,4 +1,4 @@
-"""Tables and critical-difference diagrams for the additional baselines and chance-corrected metrics."""
+"""Overview table and critical-difference diagrams per embedding model for V-Measure, AMI, and ARI."""
 
 import numpy as np
 import pandas as pd
@@ -7,6 +7,7 @@ from critdd import Diagrams
 from hcl.definitions import ROOT_DIR
 from hcl.plotting.consts import CLUSTERER_LABELS, MODEL_LABELS, clusterer_label_order
 from hcl.plotting.embedding_models import _save_critdd_diagram
+from hcl.plotting.latex_table import TOP3_STYLES
 
 DATA_DIR = ROOT_DIR / "results" / "data"
 TABLE_DIR = ROOT_DIR / "results" / "tables"
@@ -16,17 +17,12 @@ CD_METHODS = ["HCL", "Ward", "Spherical Ward", "Gaussian VII", "Spherical KM"]
 
 
 def load() -> pd.DataFrame:
-    frames = [pd.read_csv(DATA_DIR / "explore_embedding_models.csv")]
-    if (DATA_DIR / "explore_baselines.csv").exists():
-        frames.append(pd.read_csv(DATA_DIR / "explore_baselines.csv"))
-    df = pd.concat(frames, ignore_index=True)
+    df = pd.read_csv(DATA_DIR / "explore_embedding_models.csv")
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
-    hdbscan = df["clusterer_name"] == "umap_hdbscan"
-    # Noise is scored as in the main experiments (V-Measure on non-noise times (1 - noise share)) and,
-    # for the chance-corrected metrics, by assigning noise points to the nearest cluster.
-    df["v_measure_effective"] = np.where(hdbscan, df["v_measure"] * (1 - df["noise_fraction"]), df["v_measure"])
-    df["ami"] = np.where(hdbscan, df["ami_nearest"], df["ami"])
-    df["ari"] = np.where(hdbscan, df["ari_nearest"], df["ari"])
+    df["v_measure_effective"] = df["v_measure"] * (1 - df["noise_fraction"])
+    # Noise points of HDBSCAN+ are assigned to the nearest cluster; equal to ami/ari for all other methods
+    df["ami"] = df["ami_nearest"]
+    df["ari"] = df["ari_nearest"]
     df["method"] = df["clusterer_name"].map(CLUSTERER_LABELS)
     df["model"] = df["model_name"].map(MODEL_LABELS)
     return df
@@ -44,7 +40,6 @@ def overview_table(df: pd.DataFrame) -> str:
         "Method & " + " & ".join(["V & AMI & ARI"] * len(models)) + r" \\",
         r"\midrule",
     ]
-    styles = [r"\textbf{{\uline{{{}}}}}", r"\textbf{{\dashuline{{{}}}}}", r"\textbf{{\dotuline{{{}}}}}"]
     top3 = {(m, k): means.loc[m][k].round(3).drop_duplicates().nlargest(3).tolist() for m in models for k in METRICS}
     for method in methods:
         cells = []
@@ -53,17 +48,14 @@ def overview_table(df: pd.DataFrame) -> str:
                 value = float(np.asarray(means.loc[(model, method), metric]))
                 cell = f"{value:.3f}"
                 ranks = [i for i, v in enumerate(top3[(model, metric)]) if np.isclose(round(value, 3), v)]
-                cells.append(styles[ranks[0]].format(cell) if ranks else cell)
+                cells.append(TOP3_STYLES[ranks[0]].format(cell) if ranks else cell)
         lines.append(f"{method} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines)
 
 
 def cd_diagram(df: pd.DataFrame) -> None:
-    """Critical-difference diagrams of HCL and its strongest competitors; one row per embedding model and metric.
-
-    Blocks are datasets (scores averaged over the splits), so each row compares the methods over 25 datasets.
-    """
+    """One row per embedding model and metric; the blocks are the datasets (scores averaged over the splits)."""
     methods = [m for m in CD_METHODS if m in set(df["method"].dropna())]
     per_dataset = df[df["method"].isin(methods)].groupby(["model", "dataset_name", "method"])[list(METRICS)].mean()
     scores, names = [], []
@@ -81,7 +73,6 @@ def main():
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
     (TABLE_DIR / "baselines_overview.tex").write_text(overview_table(df))
     cd_diagram(df)
-    print(df.groupby(["model", "method"])[list(METRICS)].mean().round(3).to_string())
 
 
 if __name__ == "__main__":

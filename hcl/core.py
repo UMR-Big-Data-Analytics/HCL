@@ -28,8 +28,8 @@ class HclHAC(BaseEstimator, ClusterMixin):
         if linkage_fn not in SCORE_FUNCTIONS:
             raise ValueError(f"Unknown linkage_fn {linkage_fn!r}, expected one of {list(SCORE_FUNCTIONS)}.")
         self.linkage_fn = linkage_fn
-        if algorithm not in ("heap", "generic", "dense", "nn_chain"):
-            raise ValueError(f"Unknown algorithm {algorithm!r}, expected 'heap', 'generic', 'dense' or 'nn_chain'.")
+        if algorithm not in ALGORITHMS:
+            raise ValueError(f"Unknown algorithm {algorithm!r}, expected one of {ALGORITHMS}.")
         self.algorithm = algorithm
 
     def fit(self, X: np.ndarray, y=None):
@@ -64,21 +64,17 @@ def _vmf_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
     return N * np.log(1.0 - np.minimum(R / N, 1.0) + gamma)
 
 
+# For unit vectors, the within-cluster sum of squares is 2(N - R) around the projected centroid and N - R^2 / N
+# around the arithmetic mean. Terms that are linear in N cancel out in a merge.
 def _spherical_ward_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
-    # Within-cluster sum of squares around the projected centroid is 2(N - R); the N terms cancel in a merge
     return -R
 
 
 def _gaussian_vii_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
-    # Spherical Gaussian with cluster-specific variance (model-based HAC, "VII"). For unit vectors the
-    # within-cluster sum of squares around the arithmetic mean is W = N - R^2 / N, i.e. W / N = 1 - (R / N)^2.
-    # gamma acts as the same variance floor as in HCL.
     return N * np.log(1.0 - np.minimum(R / N, 1.0) ** 2 + gamma)
 
 
 def _ward_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
-    # Euclidean Ward: within-cluster sum of squares around the arithmetic mean is N - R^2 / N for unit vectors;
-    # the N terms cancel in a merge. Same algorithm as HCL, so runtimes are directly comparable (no C backend).
     return -(R**2) / N
 
 
@@ -88,6 +84,7 @@ SCORE_FUNCTIONS = {
     "gaussian_vii": _gaussian_vii_scores,
     "ward": _ward_scores,
 }
+ALGORITHMS = ("generic", "heap", "dense", "nn_chain")
 
 
 def _pair_costs(
@@ -120,30 +117,31 @@ def hcl_hac(
     linkage_fn: str = "hcl",
     algorithm: str = "generic",
 ):
-    """Build the linkage matrix (scipy format).
+    """Compute the linkage matrix in SciPy format.
 
-    - "generic" (default): cached nearest neighbors (Muellner, 2011); identical results to "dense", O(n^3) in the
-      worst case but close to O(n^2) in practice.
-    - "heap": priority queue over all candidate pairs with lazy deletion; guaranteed O(n^2 log n) time, but
-      O(n^2) Python objects make it slower than "generic" in practice.
-    - "dense": full cost-matrix search in every step, O(n^3); always used for progressive gamma.
-    "generic" and "heap" require a fixed gamma.
+    All algorithms produce the same tree. "generic" (Muellner, 2011) is the fastest in practice, "heap" guarantees
+    O(n^2 log n) but is slower due to its O(n^2) queue entries, "nn_chain" only supports the reducible Ward linkage,
+    and "dense" is the only algorithm that supports a progressive gamma.
     """
-    if algorithm == "heap" and not progressive:
-        if isinstance(gamma, tuple):
-            raise ValueError("gamma must be a scalar when progressive is False.")
-        return _hcl_hac_heap(X, float(gamma), should_normalize, linkage_fn)
     if algorithm == "nn_chain":
         if linkage_fn != "ward":
-            raise ValueError(
-                "The Nearest-Neighbor-Chain algorithm requires a reducible linkage; only 'ward' is supported."
-            )
+            raise ValueError("The Nearest-Neighbor-Chain algorithm requires a reducible linkage such as 'ward'.")
         return _ward_nn_chain(X, should_normalize)
-    if algorithm == "generic" and not progressive:
-        if isinstance(gamma, tuple):
-            raise ValueError("gamma must be a scalar when progressive is False.")
-        return _hcl_hac_generic(X, float(gamma), should_normalize, linkage_fn)
-    return _hcl_hac_dense(X, gamma, progressive, should_normalize, linkage_fn)
+    if progressive or algorithm == "dense":
+        return _hcl_hac_dense(X, gamma, progressive, should_normalize, linkage_fn)
+    if isinstance(gamma, tuple):
+        raise ValueError("gamma must be a scalar when progressive is False.")
+    if algorithm == "heap":
+        return _hcl_hac_heap(X, gamma, should_normalize, linkage_fn)
+    return _hcl_hac_generic(X, gamma, should_normalize, linkage_fn)
+
+
+def _shift_negative_heights(linkage: np.ndarray) -> np.ndarray:
+    # Rounding can yield tiny negative merge costs
+    min_value = np.min(linkage[:, 2])
+    if min_value < 0:
+        linkage[:, 2] -= min_value
+    return linkage
 
 
 def _hcl_hac_heap(X: np.ndarray, gamma: float, should_normalize: bool, linkage_fn: str) -> np.ndarray:
@@ -156,15 +154,14 @@ def _hcl_hac_heap(X: np.ndarray, gamma: float, should_normalize: bool, linkage_f
     N = np.ones(n, dtype=np.float64)
     slot_ids = np.arange(n)
     active = np.ones(n, dtype=bool)
-    # version[a] is increased whenever slot a changes; heap entries with an outdated version are stale
+    # Heap entries become stale when the version of one of their slots changes
     version = np.zeros(n, dtype=np.int64)
 
     all_slots = np.arange(n)
     costs = _pair_costs(all_slots, all_slots, N, G, gamma, score_fn)
-    # The dense search takes the minimum over both orientations; rounding can make them differ in the last bit
+    # Both orientations can differ in the last bit; the dense search effectively uses the smaller one
     costs = np.minimum(costs, costs.T)
     rows, cols = np.triu_indices(n, k=1)
-    # Entries: (cost, slot a, slot b, version of a, version of b) with a < b; ties are broken by slot order
     heap = list(
         zip(costs[rows, cols].tolist(), rows.tolist(), cols.tolist(), [0] * rows.size, [0] * rows.size, strict=True)
     )
@@ -182,7 +179,6 @@ def _hcl_hac_heap(X: np.ndarray, gamma: float, should_normalize: bool, linkage_f
         N_ab = N[a] + N[b]
         linkage[merge_step] = [min(id_a, id_b), max(id_a, id_b), cost, N_ab]
 
-        # Merge b into slot a (a < b)
         G[a, :] += G[b, :]
         G[:, a] += G[:, b]
         N[a] = N_ab
@@ -199,19 +195,13 @@ def _hcl_hac_heap(X: np.ndarray, gamma: float, should_normalize: bool, linkage_f
                 else:
                     heapq.heappush(heap, (new_cost, a, other, int(version[a]), int(version[other])))
 
-    min_value = np.min(linkage[:, 2])
-    if min_value < 0:
-        linkage[:, 2] = linkage[:, 2] - min_value
-
-    return linkage
+    return _shift_negative_heights(linkage)
 
 
 def _hcl_hac_generic(X: np.ndarray, gamma: float, should_normalize: bool, linkage_fn: str) -> np.ndarray:
     """Generic HAC with cached nearest neighbors (Muellner, 2011).
 
-    Every active slot caches its cheapest partner. After a merge, only the row of the merged cluster and the rows
-    whose cached partner took part in the merge are rescanned; all other rows only compare against the new cluster.
-    The merge decisions (including tie-breaking and which slot survives) are identical to the dense search.
+    Ties are broken as in the dense search, so both produce identical linkage matrices.
     """
     score_fn = SCORE_FUNCTIONS[linkage_fn]
     n, _ = X.shape
@@ -226,13 +216,11 @@ def _hcl_hac_generic(X: np.ndarray, gamma: float, should_normalize: bool, linkag
     all_slots = np.arange(n)
     cost_matrix = _pair_costs(all_slots, all_slots, N, G, gamma, score_fn)
     np.fill_diagonal(cost_matrix, np.inf)
-    # nn_idx[i] = first (smallest) slot j minimizing cost_matrix[i, j]; nn_cost[i] = that cost
     nn_idx = np.argmin(cost_matrix, axis=1)
     nn_cost = cost_matrix[all_slots, nn_idx]
 
     linkage = np.zeros((n - 1, 4))
     for merge_step in range(n - 1):
-        # Same pair as np.argmin over the dense matrix: first row with minimal cost, first column within that row
         a = int(np.argmin(nn_cost))
         b = int(nn_idx[a])
         cost = nn_cost[a]
@@ -257,32 +245,23 @@ def _hcl_hac_generic(X: np.ndarray, gamma: float, should_normalize: bool, linkag
         cost_matrix[a, others] = c
         cost_matrix[others, a] = c
 
-        # Rows whose cached partner was a or b: the cached value is outdated, rescan the full row
+        # Rows whose nearest neighbor was merged need a full rescan, all others only compare against a
         stale = others[(nn_idx[others] == a) | (nn_idx[others] == b)]
         rescan = np.append(stale, a)
         nn_idx[rescan] = np.argmin(cost_matrix[rescan], axis=1)
         nn_cost[rescan] = cost_matrix[rescan, nn_idx[rescan]]
 
-        # All other rows: the only changed entry is column a; keep the first minimum on ties like np.argmin
         fresh = others[(nn_idx[others] != a) & (nn_idx[others] != b)]
         new = cost_matrix[fresh, a]
         better = (new < nn_cost[fresh]) | ((new == nn_cost[fresh]) & (a < nn_idx[fresh]))
         nn_idx[fresh[better]] = a
         nn_cost[fresh[better]] = new[better]
 
-    min_value = np.min(linkage[:, 2])
-    if min_value < 0:
-        linkage[:, 2] = linkage[:, 2] - min_value
-
-    return linkage
+    return _shift_negative_heights(linkage)
 
 
 def _ward_nn_chain(X: np.ndarray, should_normalize: bool) -> np.ndarray:
-    """Euclidean Ward with the Nearest-Neighbor-Chain algorithm (Murtagh, 1983), O(n^2) time.
-
-    Uses the same Gram-matrix representation and cost function as the other algorithms. Requires a reducible
-    linkage, which holds for Ward but not for HCL. Merges are found out of order and sorted by height afterwards.
-    """
+    """Euclidean Ward with the Nearest-Neighbor-Chain algorithm (Murtagh, 1983) in O(n^2) time."""
     n, _ = X.shape
     if should_normalize:
         X = normalize(X)
@@ -301,7 +280,7 @@ def _ward_nn_chain(X: np.ndarray, should_normalize: bool) -> np.ndarray:
         costs = _pair_costs(np.array([a]), others, N, G, 0.0, _ward_scores)[0]
         best = int(np.argmin(costs))
         b = int(others[best])
-        # Prefer the predecessor on ties, otherwise the chain may cycle
+        # Prefer the predecessor on ties, otherwise the chain can cycle
         if len(chain) > 1:
             previous = chain[-2]
             previous_cost = costs[np.searchsorted(others, previous)]
@@ -320,7 +299,7 @@ def _ward_nn_chain(X: np.ndarray, should_normalize: bool) -> np.ndarray:
         else:
             chain.append(b)
 
-    # Ward is monotone, so sorting by height yields a valid merge order; relabel with union-find
+    # Merges are found out of order; Ward is monotone, so sorting them by height gives the merge sequence
     order = sorted(range(n - 1), key=lambda i: merges[i][2])
     parent = list(range(n))
     cluster_id = list(range(n))
@@ -426,9 +405,4 @@ def _hcl_hac_dense(
             cost_matrix[a, others] = c
             cost_matrix[others, a] = c
 
-    # Sometimes likelihood ratios yield tiny negative numbers
-    min_value = np.min(linkage[:, 2])
-    if min_value < 0:
-        linkage[:, 2] = linkage[:, 2] - min_value
-
-    return linkage
+    return _shift_negative_heights(linkage)

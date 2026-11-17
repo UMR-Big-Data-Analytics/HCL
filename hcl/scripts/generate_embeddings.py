@@ -6,7 +6,7 @@ from collections.abc import Generator
 import torch
 from tqdm import tqdm
 
-from hcl.entity.dataset import DatasetFactory, DatasetManager, TextDatasets
+from hcl.entity.dataset import HOLDOUT_DATASETS, HOLDOUT_MODEL, DatasetFactory, DatasetManager, TextDatasets
 from hcl.utils import get_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -19,6 +19,8 @@ def iterator() -> Generator[tuple[str, TextDatasets]]:
         for dataset_id in config["datasets"]:
             text_dataset = DatasetFactory.from_string(dataset_id)
             yield model, text_dataset
+    for dataset in HOLDOUT_DATASETS:
+        yield HOLDOUT_MODEL, dataset
 
 
 def generate(model_id: str, dataset: TextDatasets) -> None:

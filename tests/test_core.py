@@ -6,7 +6,6 @@ from hcl.core import HclHAC, hcl_hac
 
 
 def _clustered_sphere(n: int, d: int, k: int, seed: int) -> np.ndarray:
-    """Points around k random directions with varying concentration, similar to text-embedding clusters."""
     rng = np.random.default_rng(seed)
     centers = rng.normal(size=(k, d))
     labels = rng.integers(0, k, size=n)
@@ -16,7 +15,6 @@ def _clustered_sphere(n: int, d: int, k: int, seed: int) -> np.ndarray:
 
 
 def _assert_same_linkage(heap: np.ndarray, dense: np.ndarray) -> None:
-    # identical merge sequence (children and sizes) and numerically identical heights
     np.testing.assert_array_equal(heap[:, [0, 1, 3]], dense[:, [0, 1, 3]])
     np.testing.assert_allclose(heap[:, 2], dense[:, 2], rtol=1e-9, atol=1e-9)
 
