@@ -51,7 +51,7 @@ def linkage_trees():
             pickle.dump((linkage_small, linkage_large, linkage_progressive), cache_file)
 
     # plot the linkage tree
-    fig, axes = plt.subplots(1, 3, figsize=figure_size(columns=1, aspect=0.45, scale=0.7), layout="constrained")
+    fig, axes = plt.subplots(1, 3, figsize=figure_size(columns=1, aspect=0.5, scale=0.8), layout="constrained")
     for ax, gamma, linkage in zip(
         axes,
         [0.01, 0.05, (0.01, 0.075)],
@@ -82,8 +82,6 @@ def main():
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
 
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_gamma_linkage_behavior.csv")
-    # Results produced before the method was renamed from vMF to HCL.
-    df = df.rename(columns=lambda column: column.replace("_vmf", "_hcl"))
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     dataset_order = [label for label in DATASET_ORDER if label in set(df["dataset_label"])]
     gamma_order = sorted(df["gamma"].unique().tolist())
@@ -93,7 +91,7 @@ def main():
     fig, axes = plt.subplots(
         nrows=2,
         ncols=2,
-        figsize=figure_size(columns=1, scale=0.75),
+        figsize=figure_size(columns=1),
         sharex=True,
         sharey=False,
         layout="constrained",

@@ -5,22 +5,15 @@ from umap import UMAP
 from hcl.baselines import SphericalKMeans, VonMisesFisherMixture
 from hcl.core import HclHAC
 
-# Selected on the hold-out datasets (explore_gamma_holdout)
-DEFAULT_GAMMA = 0.1
-
 METHODS = [
-    ("HclHAC", lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=DEFAULT_GAMMA, **kwargs)),
+    ("HclHAC", lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, **kwargs)),
     (
         "SphericalWard",
-        lambda n_clusters, **kwargs: HclHAC(
-            n_clusters=n_clusters, gamma=DEFAULT_GAMMA, linkage_fn="spherical_ward", **kwargs
-        ),
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="spherical_ward", **kwargs),
     ),
     (
         "GaussianVII",
-        lambda n_clusters, **kwargs: HclHAC(
-            n_clusters=n_clusters, gamma=DEFAULT_GAMMA, linkage_fn="gaussian_vii", **kwargs
-        ),
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="gaussian_vii", **kwargs),
     ),
     (
         "Ward",
