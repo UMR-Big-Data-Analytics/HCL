@@ -116,3 +116,10 @@ def test_ward_nn_chain_matches_scipy_and_generic(seed: int):
 def test_nn_chain_rejects_hcl():
     with pytest.raises(ValueError):
         hcl_hac(_clustered_sphere(n=20, d=8, k=2, seed=0), 0.075, algorithm="nn_chain")
+
+
+def test_banerjee_linkage_runs():
+    x = _clustered_sphere(n=200, d=64, k=5, seed=0)
+    z = hcl_hac(x, 0.02, linkage_fn="banerjee")
+    assert np.isfinite(z).all()
+    np.testing.assert_array_equal(z, hcl_hac(x, 0.02, linkage_fn="banerjee", algorithm="dense"))

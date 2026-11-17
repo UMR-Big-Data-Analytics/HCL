@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -683,6 +683,7 @@ dependencies = [
     { name = "ipykernel" },
     { name = "joblib" },
     { name = "matplotlib" },
+    { name = "mpmath" },
     { name = "numpy" },
     { name = "optuna" },
     { name = "pandas" },
@@ -723,6 +724,7 @@ requires-dist = [
     { name = "ipykernel", specifier = ">=7.3.0" },
     { name = "joblib", specifier = ">=1.5.3" },
     { name = "matplotlib", specifier = ">=3.11.0" },
+    { name = "mpmath", specifier = ">=1.3.0" },
     { name = "numpy", specifier = ">=2.5.1" },
     { name = "optuna", specifier = ">=5.0.0" },
     { name = "pandas", specifier = ">=3.0.3" },

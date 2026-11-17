@@ -6,6 +6,7 @@ EXPERIMENT_MODULES = [
     "hcl.experiments.explore_scalability",
     "hcl.experiments.explore_gamma",
     "hcl.experiments.explore_gamma_holdout",
+    "hcl.experiments.explore_kappa_approximations",
     "hcl.experiments.explore_hcl_ward",
     "hcl.experiments.explore_gamma_linkage_behavior",
 ]
@@ -19,6 +20,7 @@ PLOTTING_MODULES = [
     "hcl.plotting.embedding_models",
     "hcl.plotting.baselines",
     "hcl.plotting.scalability",
+    "hcl.plotting.kappa_approximations",
     "hcl.plotting.global_population",
 ]
 

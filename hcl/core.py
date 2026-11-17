@@ -1,4 +1,5 @@
 import heapq
+from functools import partial
 
 import numpy as np
 from scipy.cluster.hierarchy import fcluster
@@ -78,13 +79,37 @@ def _ward_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
     return -(R**2) / N
 
 
+def _log_bessel_uniform(nu: float, kappa: np.ndarray) -> np.ndarray:
+    # Leading term of the uniform large-order expansion of ln I_nu(kappa) (DLMF 10.41.3)
+    z = kappa / nu
+    s = np.sqrt(1 + z**2)
+    return -0.5 * np.log(2 * np.pi * nu) + nu * (s + np.log(z / (1 + s))) - 0.5 * np.log(s)
+
+
+def _banerjee_scores(N: np.ndarray, R: np.ndarray, gamma: float, d: int) -> np.ndarray:
+    # Negative vMF log-likelihood with the kappa estimate of Banerjee et al. (2005). gamma caps the mean resultant
+    # length below 1, otherwise kappa is infinite for singletons.
+    nu = d / 2 - 1
+    r_bar = np.minimum(R / N, 1.0 - gamma)
+    kappa = r_bar * (d - r_bar**2) / (1 - r_bar**2)
+    log_c = nu * np.log(kappa) - _log_bessel_uniform(nu, kappa)
+    return -N * (log_c + kappa * r_bar)
+
+
 SCORE_FUNCTIONS = {
     "hcl": _vmf_scores,
     "spherical_ward": _spherical_ward_scores,
     "gaussian_vii": _gaussian_vii_scores,
     "ward": _ward_scores,
+    "banerjee": _banerjee_scores,
 }
 ALGORITHMS = ("generic", "heap", "dense", "nn_chain")
+
+
+def _score_function(linkage_fn: str, d: int):
+    if linkage_fn == "banerjee":
+        return partial(_banerjee_scores, d=d)
+    return SCORE_FUNCTIONS[linkage_fn]
 
 
 def _pair_costs(
@@ -145,7 +170,7 @@ def _shift_negative_heights(linkage: np.ndarray) -> np.ndarray:
 
 
 def _hcl_hac_heap(X: np.ndarray, gamma: float, should_normalize: bool, linkage_fn: str) -> np.ndarray:
-    score_fn = SCORE_FUNCTIONS[linkage_fn]
+    score_fn = _score_function(linkage_fn, X.shape[1])
     n, _ = X.shape
     if should_normalize:
         X = normalize(X)
@@ -203,7 +228,7 @@ def _hcl_hac_generic(X: np.ndarray, gamma: float, should_normalize: bool, linkag
 
     Ties are broken as in the dense search, so both produce identical linkage matrices.
     """
-    score_fn = SCORE_FUNCTIONS[linkage_fn]
+    score_fn = _score_function(linkage_fn, X.shape[1])
     n, _ = X.shape
     if should_normalize:
         X = normalize(X)
@@ -330,7 +355,7 @@ def _hcl_hac_dense(
     should_normalize=True,
     linkage_fn: str = "hcl",
 ):
-    score_fn = SCORE_FUNCTIONS[linkage_fn]
+    score_fn = _score_function(linkage_fn, X.shape[1])
     n, _ = X.shape
     if should_normalize:
         X = normalize(X)
