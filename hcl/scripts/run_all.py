@@ -2,7 +2,6 @@ import subprocess
 
 EXPERIMENT_MODULES = [
     "hcl.experiments.explore_datasets",
-    "hcl.experiments.explore_dimensions",
     "hcl.experiments.explore_embedding_models",
     "hcl.experiments.explore_scalability",
     "hcl.experiments.explore_gamma",
@@ -14,7 +13,6 @@ EXPERIMENT_MODULES = [
 PLOTTING_MODULES = [
     "hcl.plotting.dataset",
     "hcl.plotting.gamma",
-    "hcl.plotting.dimensions",
     "hcl.plotting.correlation_hcl_ward",
     "hcl.plotting.gamma_linkage_behavior",
     "hcl.plotting.surface",
