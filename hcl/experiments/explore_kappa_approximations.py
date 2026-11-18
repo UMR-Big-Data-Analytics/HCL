@@ -26,7 +26,6 @@ from hcl.utils.config import get_config
 from hcl.utils.data import random_subset
 from hcl.utils.parallel import gather, task
 
-MODEL = "intfloat/multilingual-e5-large"
 SPLITS = 25
 VARIANTS = [
     ("HCL", "hcl", 0.075),
@@ -40,12 +39,12 @@ R_BARS = [0.3, 0.6, 0.8, 0.9, 0.95]
 
 
 @task
-def run(name: str, linkage_fn: str, gamma: float, dataset_name: str, split: int) -> dict[str, Any]:
-    data = DatasetManager(MODEL).get(DatasetFactory.from_string(dataset_name), skip_cache=True)
+def run(name: str, linkage_fn: str, gamma: float, model_name: str, dataset_name: str, split: int) -> dict[str, Any]:
+    data = DatasetManager(model_name).get(DatasetFactory.from_string(dataset_name), skip_cache=True)
     x, y = random_subset(data.embeddings, data.labels, n=min(1000, data.labels.shape[0]), seed=split)
     model = HclHAC(n_clusters=int(np.unique(y).shape[0]), gamma=gamma, linkage_fn=linkage_fn)
     result = evaluate(model, dataset_name, np.asarray(x, dtype=np.float64), y, name)
-    return {**result.to_dict(), "split": split}
+    return {**result.to_dict(), "model_name": model_name, "split": split}
 
 
 def exact_kappa(r_bar: float, d: int) -> float:
@@ -74,9 +73,11 @@ def kappa_accuracy(d: int) -> pd.DataFrame:
 
 
 def main():
+    config = get_config()
     jobs = [
-        run(name, linkage_fn, gamma, dataset_name, split)
-        for dataset_name in get_config()["datasets"]
+        run(name, linkage_fn, gamma, model_name, dataset_name, split)
+        for model_name in config["models"]
+        for dataset_name in config["datasets"]
         for split in range(SPLITS)
         for name, linkage_fn, gamma in VARIANTS
     ]

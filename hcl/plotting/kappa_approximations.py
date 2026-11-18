@@ -1,36 +1,43 @@
 import pandas as pd
 
 from hcl.definitions import ROOT_DIR
+from hcl.plotting.consts import MODEL_LABELS
 
 DATA_DIR = ROOT_DIR / "results" / "data"
 TABLE_DIR = ROOT_DIR / "results" / "tables"
 
 ROWS = {
-    "HCL": r"large $\kappa$ (\linkageshort{}, $\gamma=0.075$)",
+    "HCL": r"large $\kappa$ (\linkageshort{})",
     "Ward": r"small $\kappa$ (Ward)",
-    "Gaussian VII": r"uniform (Gaussian VII, $\gamma=0.075$)",
+    "Gaussian VII": r"uniform (Gaussian VII)",
     "Banerjee (delta=0.01)": r"Banerjee, $\delta=0.01$",
     "Banerjee (delta=0.02)": r"Banerjee, $\delta=0.02$",
     "Banerjee (delta=0.075)": r"Banerjee, $\delta=0.075$",
 }
+METRICS = ["v_measure", "ami", "ari"]
 
 
 def results_table() -> str:
     df = pd.read_csv(DATA_DIR / "explore_kappa_approximations.csv")
-    per_dataset = df.groupby(["clusterer_name", "dataset_name"])[["v_measure", "ami", "ari"]].mean()
-    means = per_dataset.groupby("clusterer_name").mean()
-    rows = means.to_dict("index")
-    ami = per_dataset["ami"].unstack("clusterer_name")
+    models = [model for model in MODEL_LABELS if model in set(df["model_name"])]
+    per_dataset = df.groupby(["model_name", "clusterer_name", "dataset_name"])[METRICS].mean()
     lines = [
-        r"\begin{tabular}{lcccc}",
+        r"\begin{tabular}{l" + "|".join(["cccc"] * len(models)) + "}",
         r"\toprule",
-        r"Approximation & V & AMI & ARI & \makecell{\linkageshort{} $\geq$\\ (AMI)} \\",
+        " & " + " & ".join(rf"\multicolumn{{4}}{{c}}{{{MODEL_LABELS[m]}}}" for m in models) + r" \\",
+        " ".join(rf"\cmidrule(lr){{{2 + 4 * i}-{5 + 4 * i}}}" for i in range(len(models))),
+        "Approximation & " + " & ".join([r"V & AMI & ARI & \linkageshort{} $\geq$"] * len(models)) + r" \\",
         r"\midrule",
     ]
     for name, label in ROWS.items():
-        v, a, r = (rows[name][metric] for metric in ["v_measure", "ami", "ari"])
-        wins = "--" if name == "HCL" else f"{int((ami['HCL'] >= ami[name]).sum())}/{len(ami)}"
-        lines.append(f"{label} & {v:.3f} & {a:.3f} & {r:.3f} & {wins} \\\\")
+        cells = []
+        for model in models:
+            scores = per_dataset.loc[model]
+            means = scores.loc[name].mean()
+            cells += [f"{means[metric]:.3f}" for metric in METRICS]
+            ami = scores["ami"].unstack("clusterer_name")
+            cells.append("--" if name == "HCL" else f"{int((ami['HCL'] >= ami[name]).sum())}/{len(ami)}")
+        lines.append(f"{label} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines)
 
