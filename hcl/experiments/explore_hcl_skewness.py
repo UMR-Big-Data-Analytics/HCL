@@ -19,7 +19,7 @@ def run(
     dataset_name: str,
     split: int,
 ) -> list[dict[str, Any]]:
-    model = HclHAC(n_clusters=1, should_normalize=False, gamma=gamma).fit(x)
+    model = HclHAC(n_clusters=1, gamma=gamma).fit(x)
     results = []
     for n_clusters in range(1, x.shape[0]):
         model.n_clusters = n_clusters

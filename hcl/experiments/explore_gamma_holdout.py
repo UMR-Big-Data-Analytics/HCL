@@ -22,7 +22,7 @@ SELECTION_METRIC = "ami"
 @task
 def run(x: np.ndarray, y: np.ndarray, gamma: float, dataset_name: str, split: int) -> dict[str, Any]:
     n_clusters = int(np.unique(y).shape[0])
-    result = evaluate(HclHAC(n_clusters=n_clusters, gamma=gamma, should_normalize=False), dataset_name, x, y)
+    result = evaluate(HclHAC(n_clusters=n_clusters, gamma=gamma), dataset_name, x, y)
     return {**result.to_dict(), "gamma": gamma, "split": split}
 
 

@@ -41,9 +41,10 @@ def main():
 
     hdbscan_params = pd.read_csv(ROOT_DIR / "results" / "data" / "hdbscan_params.csv")
 
-    jobs = []
+    results = []
 
     for dataset_name in config["datasets"]:
+        jobs = []
         dataset = DatasetManager(model_name).get(DatasetFactory.from_string(dataset_name))
         row = hdbscan_params[hdbscan_params["dataset"] == dataset_name].iloc[0]
         min_cluster_size = int(row["min_cluster_size"])
@@ -58,10 +59,11 @@ def main():
                     method = method_factory(k)
                 jobs.append(run(method, x, y, dataset_name, split))
 
-    results = gather(jobs, show_progress=True)
-    hdbscan_params = pd.DataFrame(results)
+        # Gather per dataset, because joblib stores the data of all pending tasks in a temporary folder
+        results.extend(gather(jobs, show_progress=True))
+
     os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
-    hdbscan_params.to_csv(ROOT_DIR / "results" / "data" / "explore_datasets.csv", index=False)
+    pd.DataFrame(results).to_csv(ROOT_DIR / "results" / "data" / "explore_datasets.csv", index=False)
 
 
 if __name__ == "__main__":
