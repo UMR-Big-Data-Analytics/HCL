@@ -25,7 +25,13 @@ def main():
         TextDatasets.WIKICITIES,
     ]
     dataset_names = [dataset.value.technical_name for dataset in datasets]
-    df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_hcl_ward.csv")
+    data_dir = ROOT_DIR / "results" / "data"
+    if (data_dir / "explore_hcl_ward.csv").exists():
+        df = pd.read_csv(data_dir / "explore_hcl_ward.csv")
+    else:
+        # Results produced before the method was renamed from vMF to HCL.
+        df = pd.read_csv(data_dir / "explore_vmf_ward.csv")
+        df = df.rename(columns=lambda column: column.replace("vmf_", "hcl_"))
     df["dataset_name"] = df["dataset_name"].astype(str)
     df = df[df["dataset_name"].isin(dataset_names)]
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
@@ -36,45 +42,38 @@ def main():
     #    new_gammas.append(gammas[int(i * len(gammas) / n_markers)])
     # df_mean = df_mean[df_mean["gamma"].isin(new_gammas)]
 
-    plot_df = df_mean[df_mean["gamma"] <= 1].copy()
-
-    labels = [label for label in DATASET_ORDER if label in set(plot_df["dataset_label"].dropna().unique())]
+    labels = [label for label in DATASET_ORDER if label in set(df_mean["dataset_label"].dropna().unique())]
     marker_cycle = ["o", "s", "D", "^", "v", "P", "X", "*", "<", ">", "h", "8"]
     marker_map = {lab: marker_cycle[i % len(marker_cycle)] for i, lab in enumerate(labels)}
     palette = {label: DATASET_PALETTE[label] for label in labels}
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.8), layout="constrained")
-
-    sns.lineplot(
-        data=plot_df,
-        x="gamma",
-        y="pearson_corr",
-        hue="dataset_label",
-        hue_order=labels,
-        style="dataset_label",
-        # markers=marker_map,
-        palette=palette,
-        # edgecolor="none",
-        ax=ax,
+    fig, axes = plt.subplots(
+        1, 2, figsize=figure_size(columns=1, aspect=0.4, scale=0.9), sharey=True, layout="constrained"
     )
-
-    ax.set_xlabel(r"$\gamma$")
-    ax.set_ylabel("Correlation")
-    handles, legend_labels = ax.get_legend_handles_labels()
-    if ax.get_legend() is not None:
-        ax.get_legend().remove()  # ty:ignore[unresolved-attribute]
-    fig.legend(
-        handles,
-        legend_labels,
-        loc="outside lower center",
-        ncol=2,
-        frameon=False,
-    )
+    for ax, column, title in zip(
+        axes, ["pearson_corr", "pearson_corr_spherical"], ["Euclidean Ward", "Spherical Ward"], strict=True
+    ):
+        sns.lineplot(
+            data=df_mean,
+            x="gamma",
+            y=column,
+            hue="dataset_label",
+            hue_order=labels,
+            style="dataset_label",
+            palette=palette,
+            ax=ax,
+        )
+        ax.set_xscale("log")
+        ax.set_xlabel(r"$\gamma$")
+        ax.set_title(title)
+        ax.get_legend().remove()
+    axes[0].set_ylabel("Correlation")
+    handles, legend_labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="outside lower center", ncol=4, frameon=False)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "pearson_corr_gamma.pdf")
-
     plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.8), layout="constrained")
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.55), layout="constrained")
     df_skew = df.groupby(["dataset_label", "gamma"], as_index=False).mean(numeric_only=True)
     df_skew = df_skew[df_skew["gamma"] <= 0.1]
 

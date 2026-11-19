@@ -6,67 +6,48 @@ import scienceplots  # noqa
 
 from hcl.definitions import ROOT_DIR
 from hcl.plotting.consts import (
-    PT_PER_INCH,
-    figure_size,
-    figure_width_pt,
     save_figure,
     setup_publication_style,
 )
 
+# Shared panel geometry so that both surface figures use heatmaps of identical size.
+PANEL_IN = 1.03
+PANEL_GAP_IN = 0.15
+TITLE_IN = 0.22
+XLABEL_IN = 0.4
+COLORBAR_GAP_IN = 0.12
+COLORBAR_WIDTH_IN = 0.1
+COLORBAR_LABEL_IN = 0.55
 
-def _square_panel_figsize(
-    rows: int,
-    cols: int,
-    *,
-    columns: int,
-    decoration_in: float = 0.0,
-    sidebar_in: float = 0.0,
-    scale: float = 1.0,
-):
-    """Starting figure size for a rows x cols grid of square panels spanning ``columns`` columns.
 
-    ``sidebar_in`` is the horizontal space taken by the y axis labels and ``decoration_in``
-    the vertical space taken by titles, x labels and the colorbar. The height only has to be
-    generous enough for the panels to be limited by the figure width; the surplus is removed
-    afterwards by :func:`_fit_square_grid_height`.
+def _square_panel_grid(rows: int, cols: int, *, ylabel_in: float):
+    """Create a ``rows`` x ``cols`` grid of square panels of ``PANEL_IN`` inches with a colorbar on the right.
+
+    The layout is given in absolute inches (instead of being derived from the figure width) so that
+    figures with a different number of panels still share the same panel and font sizes and can be
+    included in LaTeX at their natural size.
     """
-    width_in = figure_width_pt(columns) / PT_PER_INCH
-    panel_in = (width_in - sidebar_in) / cols
-    aspect = (rows * panel_in + decoration_in) / width_in
-    return figure_size(columns=columns, aspect=aspect, scale=scale)
+    width = ylabel_in + cols * PANEL_IN + (cols - 1) * PANEL_GAP_IN + COLORBAR_GAP_IN + COLORBAR_WIDTH_IN
+    width += COLORBAR_LABEL_IN
+    height = TITLE_IN + rows * PANEL_IN + (rows - 1) * PANEL_GAP_IN + XLABEL_IN
+    fig = plt.figure(figsize=(width, height))
 
+    axes = np.empty((rows, cols), dtype=object)
+    for i in range(rows):
+        for j in range(cols):
+            left = ylabel_in + j * (PANEL_IN + PANEL_GAP_IN)
+            bottom = XLABEL_IN + (rows - 1 - i) * (PANEL_IN + PANEL_GAP_IN)
+            axes[i, j] = fig.add_axes(
+                (left / width, bottom / height, PANEL_IN / width, PANEL_IN / height),
+                sharex=axes[0, 0] if (i, j) != (0, 0) else None,
+                sharey=axes[0, 0] if (i, j) != (0, 0) else None,
+            )
+            axes[i, j].tick_params(labelbottom=i == rows - 1, labelleft=j == 0)
 
-def _fit_square_grid_height(fig, axes, *, tol_in: float = 0.001, iterations: int = 14) -> None:
-    """Trim the figure height to the smallest value that keeps the panels at full size.
-
-    The figure is created with a deliberately generous height so the square panels are
-    limited by the (fixed) figure width. The surplus height would otherwise be spent as
-    whitespace between the rows, so it is removed by a bisection on the figure height that
-    also makes sure nothing (titles, labels, colorbar) is pushed outside the canvas.
-    """
-    grid = np.atleast_2d(np.asarray(axes, dtype=object))
-
-    def measure() -> tuple[float, bool]:
-        fig.canvas.draw()
-        panel_in = min(ax.get_window_extent().height for ax in grid.flat) / fig.dpi
-        bbox = fig.get_tightbbox()
-        inside = bbox.y0 >= -tol_in and bbox.y1 <= fig.get_figheight() + tol_in
-        return panel_in, inside
-
-    target, _ = measure()
-    lo, hi = 0.0, fig.get_figheight()
-    for _ in range(iterations):
-        mid = 0.5 * (lo + hi)
-        fig.set_figheight(mid)
-        panel_in, inside = measure()
-        if inside and panel_in >= target - tol_in:
-            hi = mid
-        else:
-            lo = mid
-        if hi - lo < tol_in:
-            break
-    fig.set_figheight(hi)
-    fig.canvas.draw()
+    grid_height = rows * PANEL_IN + (rows - 1) * PANEL_GAP_IN
+    cax_left = ylabel_in + cols * PANEL_IN + (cols - 1) * PANEL_GAP_IN + COLORBAR_GAP_IN
+    cax = fig.add_axes((cax_left / width, XLABEL_IN / height, COLORBAR_WIDTH_IN / width, grid_height / height))
+    return fig, axes, cax
 
 
 def main():
@@ -96,16 +77,7 @@ def main():
     theta_AC_vals = np.linspace(0.0, 180.0, 100)
     X, Y = np.meshgrid(theta_AB_vals, theta_AC_vals)
 
-    fig, axes = plt.subplots(
-        len(R_bars_B),
-        len(gammas),
-        figsize=_square_panel_figsize(
-            len(R_bars_B), len(gammas), columns=2, decoration_in=1.6, sidebar_in=0.55, scale=0.8
-        ),
-        sharex=True,
-        sharey=True,
-        layout="constrained",
-    )
+    fig, axes, cax = _square_panel_grid(len(R_bars_B), len(gammas), ylabel_in=0.62)
 
     for i, R_bar_B in enumerate(R_bars_B):
         R_B = N_B * R_bar_B
@@ -144,21 +116,12 @@ def main():
                 ax.set_ylabel(f"$\\bar{{R}}_B = {R_bar_B}$\n$\\theta_{{AC}}$")
             if i == len(R_bars_B) - 1:
                 ax.set_xlabel("$\\theta_{AB}$")
-            ax.set_xticks([0, 45, 90, 135, 180])
+            ax.set_xticks([0, 90, 180])
             ax.set_yticks([0, 45, 90, 135, 180])
             ax.set_box_aspect(1)
 
-    cbar = fig.colorbar(
-        im,
-        ax=axes,
-        orientation="horizontal",
-        location="bottom",
-        fraction=0.04,
-        pad=0.06,
-        aspect=45,
-    )
-    cbar.set_label("$\\Delta=\\mathrm{LR}(A,B) - \\mathrm{LR}(A,C)$")
-    # _fit_square_grid_height(fig, axes)
+    cbar = fig.colorbar(im, cax=cax)
+    cbar.set_label("$\\Delta$", rotation=0, labelpad=8)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "LR_surface_N_B_10.pdf")
     plt.close(fig)
 
@@ -175,16 +138,7 @@ def main():
     theta_AC_vals = np.linspace(0.0, 180.0, 100)
     X, Y = np.meshgrid(theta_AB_vals, theta_AC_vals)
 
-    fig, axes = plt.subplots(
-        len(R_bars_B),
-        len(N_Bs),
-        figsize=_square_panel_figsize(
-            len(R_bars_B), len(N_Bs), columns=1, decoration_in=1.6, sidebar_in=0.45, scale=0.8
-        ),
-        sharex=True,
-        sharey=True,
-        layout="constrained",
-    )
+    fig, axes, cax = _square_panel_grid(len(R_bars_B), len(N_Bs), ylabel_in=0.62)
 
     for i, R_bar_B in enumerate(R_bars_B):
         for j, N_B in enumerate(N_Bs):
@@ -196,10 +150,7 @@ def main():
                     cost_AC = lr(N_A, R_A, N_C, R_C, Y[r, c], gamma)
                     Z[r, c] = cost_AB - cost_AC
 
-            if len(R_bars_B) == 1:
-                ax = axes[j]
-            else:
-                ax = axes[i, j]
+            ax = axes[i, j]
             # Normalize cmap nicely. We care about the sign.
             vmax = np.max(np.abs(Z))
             if vmax == 0:
@@ -223,26 +174,17 @@ def main():
             if i == 0:
                 ax.set_title(f"$N_B = {N_B}$")
             if j == 0:
-                ax.set_ylabel("$\\theta_{AC}$")
+                ax.set_ylabel(f"$\\bar{{R}}_B = {R_bar_B}$\n$\\theta_{{AC}}$")
+            ax.set_xlabel("$\\theta_{AB}$")
             ax.set_xticks([0, 90, 180])
-            ax.set_yticks([0, 90, 180])
+            ax.set_yticks([0, 45, 90, 135, 180])
             ax.set_box_aspect(1)
 
     # A single row of panels: the constant parameters go into the supertitle and the shared
     # x label is drawn once under the middle panel instead of below every panel.
     # fig.suptitle(f"$\\bar{{R}}_B = {R_bars_B[0]}$, $\\gamma = {gamma}$")
-    axes[len(N_Bs) // 2].set_xlabel("$\\theta_{AB}$")
-    cbar = fig.colorbar(
-        im,
-        ax=axes,
-        orientation="horizontal",
-        location="bottom",
-        fraction=0.08,
-        pad=0.05,
-        aspect=30,
-    )
-    cbar.set_label("$\\Delta=\\mathrm{LR}(A,B) - \\mathrm{LR}(A,C)$")
-    _fit_square_grid_height(fig, axes)
+    cbar = fig.colorbar(im, cax=cax)
+    cbar.set_label("$\\Delta$", rotation=0, labelpad=8)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "LR_surface_N_B_vary.pdf")
     plt.close(fig)
 

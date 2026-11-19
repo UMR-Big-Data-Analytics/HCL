@@ -224,7 +224,7 @@ HOLDOUT_DATASETS = [
     TextDatasets.EIGHT_TAGS_CLUSTERING,
     TextDatasets.SWEDN_CLUSTERING_P2P,
 ]
-HOLDOUT_MODEL = "intfloat/multilingual-e5-large"
+HOLDOUT_MODEL = "codefuse-ai/F2LLM-v2-14B"
 HOLDOUT_MAX_DOCUMENTS = 5000
 
 custom_text_dataset_properties = {

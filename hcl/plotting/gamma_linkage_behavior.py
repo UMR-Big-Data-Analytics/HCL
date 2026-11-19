@@ -22,6 +22,7 @@ from hcl.plotting.consts import (
     save_figure,
     setup_publication_style,
 )
+from hcl.utils.config import get_config
 
 K_MAX = 2500
 
@@ -33,7 +34,7 @@ def linkage_trees():
         with cache_path.open("rb") as cache_file:
             linkage_small, linkage_large, linkage_progressive = pickle.load(cache_file)
     else:
-        dataset_manager = DatasetManager("intfloat/multilingual-e5-large")
+        dataset_manager = DatasetManager(get_config()["main_model"])
         dataset = dataset_manager.get(TextDatasets.DBPEDIA_14)
         k = np.unique(dataset.labels).shape[0]
         hcl_small = HclHAC(n_clusters=k, gamma=0.01)
@@ -51,7 +52,7 @@ def linkage_trees():
             pickle.dump((linkage_small, linkage_large, linkage_progressive), cache_file)
 
     # plot the linkage tree
-    fig, axes = plt.subplots(1, 3, figsize=figure_size(columns=1, aspect=0.5, scale=0.8), layout="constrained")
+    fig, axes = plt.subplots(1, 3, figsize=figure_size(columns=1, aspect=0.45, scale=0.7), layout="constrained")
     for ax, gamma, linkage in zip(
         axes,
         [0.01, 0.05, (0.01, 0.075)],
@@ -82,6 +83,8 @@ def main():
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
 
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_gamma_linkage_behavior.csv")
+    # Results produced before the method was renamed from vMF to HCL.
+    df = df.rename(columns=lambda column: column.replace("_vmf", "_hcl"))
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     dataset_order = [label for label in DATASET_ORDER if label in set(df["dataset_label"])]
     gamma_order = sorted(df["gamma"].unique().tolist())
@@ -91,7 +94,7 @@ def main():
     fig, axes = plt.subplots(
         nrows=2,
         ncols=2,
-        figsize=figure_size(columns=1),
+        figsize=figure_size(columns=1, scale=0.75),
         sharex=True,
         sharey=False,
         layout="constrained",
