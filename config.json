@@ -1,4 +1,5 @@
 {
+  "main_model": "codefuse-ai/F2LLM-v2-14B",
   "models": [
     "intfloat/multilingual-e5-large",
     "Qwen/Qwen3-Embedding-8B",

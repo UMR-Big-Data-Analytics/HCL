@@ -24,7 +24,7 @@ def main():
     gammas = np.linspace(0.001, 1.0, 100).tolist()
     jobs = []
     for dataset_name in config["datasets"]:
-        dataset = DatasetManager("intfloat/multilingual-e5-large").get(DatasetFactory.from_string(dataset_name))
+        dataset = DatasetManager(config["main_model"]).get(DatasetFactory.from_string(dataset_name))
         x, y = prepare_data(dataset.embeddings, dataset.labels, n=1000)
         for gamma in gammas:
             jobs.append(run(x, y, gamma=gamma, dataset_name=dataset_name))

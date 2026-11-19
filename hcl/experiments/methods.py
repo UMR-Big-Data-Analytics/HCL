@@ -16,6 +16,10 @@ METHODS = [
         lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="gaussian_vii", **kwargs),
     ),
     (
+        "UniformVMF",
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="uniform", **kwargs),
+    ),
+    (
         "Ward",
         lambda n_clusters, **kwargs: AgglomerativeClustering(
             n_clusters=n_clusters,
@@ -86,4 +90,9 @@ METHODS = [
 ]
 
 
-HCL_VARIANT_NAMES = {"hcl": "HclHAC", "spherical_ward": "SphericalWard", "gaussian_vii": "GaussianVII"}
+HCL_VARIANT_NAMES = {
+    "hcl": "HclHAC",
+    "spherical_ward": "SphericalWard",
+    "gaussian_vii": "GaussianVII",
+    "uniform": "UniformVMF",
+}

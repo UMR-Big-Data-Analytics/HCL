@@ -79,6 +79,13 @@ def _ward_scores(N: np.ndarray, R: np.ndarray, gamma: float) -> np.ndarray:
     return -(R**2) / N
 
 
+def _uniform_scores(N: np.ndarray, R: np.ndarray, gamma: float, d: int) -> np.ndarray:
+    # vMF profile likelihood with the uniform large-order expansion of the Bessel function. Compared to the Gaussian
+    # VII criterion, it contains the lower-order term -ln(1 + r_bar^2) / (d - 1).
+    r_bar = np.minimum(R / N, 1.0)
+    return N * np.log(1.0 - r_bar**2 + gamma) - N * np.log(1.0 + r_bar**2) / (d - 1)
+
+
 def _log_bessel_uniform(nu: float, kappa: np.ndarray) -> np.ndarray:
     # Leading term of the uniform large-order expansion of ln I_nu(kappa) (DLMF 10.41.3)
     z = kappa / nu
@@ -102,13 +109,16 @@ SCORE_FUNCTIONS = {
     "gaussian_vii": _gaussian_vii_scores,
     "ward": _ward_scores,
     "banerjee": _banerjee_scores,
+    "uniform": _uniform_scores,
 }
+# These score functions additionally depend on the dimension d
+SCORE_FUNCTIONS_WITH_DIMENSION = {"banerjee": _banerjee_scores, "uniform": _uniform_scores}
 ALGORITHMS = ("generic", "heap", "dense", "nn_chain")
 
 
 def _score_function(linkage_fn: str, d: int):
-    if linkage_fn == "banerjee":
-        return partial(_banerjee_scores, d=d)
+    if linkage_fn in SCORE_FUNCTIONS_WITH_DIMENSION:
+        return partial(SCORE_FUNCTIONS_WITH_DIMENSION[linkage_fn], d=d)
     return SCORE_FUNCTIONS[linkage_fn]
 
 

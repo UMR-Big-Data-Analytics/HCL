@@ -10,6 +10,7 @@ from hcl.core import HclHAC
 from hcl.definitions import ROOT_DIR
 from hcl.entity import DatasetManager
 from hcl.entity.dataset import TextDatasets
+from hcl.utils.config import get_config
 from hcl.utils.parallel import gather, task
 
 
@@ -55,7 +56,7 @@ def compute_tree_trajectory(
 
 
 def main():
-    model_name = "intfloat/multilingual-e5-large"
+    model_name = get_config()["main_model"]
     gammas = [0.01, 0.025, 0.05, 0.075, 0.1, (0.01, 0.075)]
     datasets = [
         (TextDatasets.DBPEDIA_14, "DBPedia"),

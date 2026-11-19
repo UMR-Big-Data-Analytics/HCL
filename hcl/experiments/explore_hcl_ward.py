@@ -53,7 +53,7 @@ def main():
     n_splits = 5
     jobs = []
     for dataset_name in config["datasets"]:
-        dataset = DatasetManager("intfloat/multilingual-e5-large").get(DatasetFactory.from_string(dataset_name))
+        dataset = DatasetManager(config["main_model"]).get(DatasetFactory.from_string(dataset_name))
         for split in range(n_splits):
             x, y = prepare_data(dataset.embeddings, dataset.labels, n=1000, seed=split)
             n_clusters = np.unique(y).shape[0]

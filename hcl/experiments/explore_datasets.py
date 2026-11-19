@@ -36,7 +36,7 @@ def run(clusterer: Clusterer, x: np.ndarray, y: np.ndarray, dataset_name: str, s
 
 def main():
     config = get_config()
-    model_name = "intfloat/multilingual-e5-large"
+    model_name = config["main_model"]
     n_splits = 25
 
     hdbscan_params = pd.read_csv(ROOT_DIR / "results" / "data" / "hdbscan_params.csv")
