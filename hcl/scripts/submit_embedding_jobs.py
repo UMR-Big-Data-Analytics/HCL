@@ -48,7 +48,7 @@ def build_job_command(model: str, dataset: str) -> list[str]:
         "run",
         "python",
         "-m",
-        "hlc.scripts.generate_embeddings",
+        "hcl.scripts.generate_embeddings",
         "--model",
         model,
         "--dataset",
