@@ -13,7 +13,7 @@ DATA_DIR = ROOT_DIR / "results" / "data"
 TABLE_DIR = ROOT_DIR / "results" / "tables"
 
 METRICS = {"v_measure_effective": "V-Measure", "ami": "AMI", "ari": "ARI"}
-CD_METHODS = ["HCL", "Ward", "Spherical Ward", "Gaussian VII", "Uniform vMF", "Spherical KM"]
+CD_METHODS = ["HCL", "Ward", "Spherical Ward", "Gaussian VII", "Spherical KM"]
 
 
 def load() -> pd.DataFrame:

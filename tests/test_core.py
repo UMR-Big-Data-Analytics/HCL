@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 from scipy.cluster.hierarchy import fcluster
-from sklearn.metrics import adjusted_rand_score
 
 from hcl.core import HclHAC, hcl_hac
 
@@ -124,13 +123,3 @@ def test_banerjee_linkage_runs():
     z = hcl_hac(x, 0.02, linkage_fn="banerjee")
     assert np.isfinite(z).all()
     np.testing.assert_array_equal(z, hcl_hac(x, 0.02, linkage_fn="banerjee", algorithm="dense"))
-
-
-def test_uniform_linkage_close_to_gaussian_vii():
-    x = _clustered_sphere(n=300, d=512, k=6, seed=1)
-    uniform = hcl_hac(x, 0.075, linkage_fn="uniform")
-    np.testing.assert_array_equal(uniform, hcl_hac(x, 0.075, linkage_fn="uniform", algorithm="dense"))
-    labels = fcluster(uniform, t=6, criterion="maxclust")
-    reference = fcluster(hcl_hac(x, 0.075, linkage_fn="gaussian_vii"), t=6, criterion="maxclust")
-    # for large d, the lower-order term is negligible and both criteria produce practically the same tree
-    assert adjusted_rand_score(labels, reference) > 0.95

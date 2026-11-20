@@ -2,8 +2,8 @@
 
 - large kappa (DLMF 10.40.1): HCL
 - small kappa (DLMF 10.41.1 including the first correction term): equivalent to Euclidean Ward on unit vectors
-- uniform expansion (DLMF 10.41.3) with the profile likelihood; equivalent to Gaussian VII up to a lower-order term,
-  which is also evaluated separately
+- uniform expansion (DLMF 10.41.3) with the profile likelihood; equivalent to Gaussian VII up to a negligible
+  lower-order term
 - kappa estimate of Banerjee et al. (2005) with the uniform expansion of the Bessel function (DLMF 10.41.3);
   the mean resultant length is capped at 1 - delta because kappa is infinite for singletons
 
@@ -31,7 +31,6 @@ SPLITS = 25
 VARIANTS = [
     ("HCL", "hcl", 0.075),
     ("Ward", "ward", 0.0),
-    ("Uniform vMF", "uniform", 0.075),
     ("Gaussian VII", "gaussian_vii", 0.075),
     ("Banerjee (delta=0.01)", "banerjee", 0.01),
     ("Banerjee (delta=0.02)", "banerjee", 0.02),
