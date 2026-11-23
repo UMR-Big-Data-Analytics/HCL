@@ -8,7 +8,6 @@ TABLE_DIR = ROOT_DIR / "results" / "tables"
 
 ROWS = {
     "HCL": r"large $\kappa$ (\linkageshort{})",
-    "Ward": r"small $\kappa$ (Ward)",
     "Gaussian VII": r"uniform (Gaussian VII)",
     "Banerjee (delta=0.01)": r"Banerjee, $\delta=0.01$",
     "Banerjee (delta=0.02)": r"Banerjee, $\delta=0.02$",

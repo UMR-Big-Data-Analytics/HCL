@@ -1,7 +1,6 @@
 """Compare approximations of the vMF normalization constant as linkage criteria.
 
 - large kappa (DLMF 10.40.1): HCL
-- small kappa (DLMF 10.41.1 including the first correction term): equivalent to Euclidean Ward on unit vectors
 - uniform expansion (DLMF 10.41.3) with the profile likelihood; equivalent to Gaussian VII up to a negligible
   lower-order term
 - kappa estimate of Banerjee et al. (2005) with the uniform expansion of the Bessel function (DLMF 10.41.3);
@@ -30,7 +29,6 @@ from hcl.utils.parallel import gather, task
 SPLITS = 25
 VARIANTS = [
     ("HCL", "hcl", 0.075),
-    ("Ward", "ward", 0.0),
     ("Gaussian VII", "gaussian_vii", 0.075),
     ("Banerjee (delta=0.01)", "banerjee", 0.01),
     ("Banerjee (delta=0.02)", "banerjee", 0.02),
@@ -67,7 +65,6 @@ def kappa_accuracy(d: int) -> pd.DataFrame:
                 "banerjee": r_bar * (d - r_bar**2) / (1 - r_bar**2),
                 "uniform": r_bar * (d - 2) / (1 - r_bar**2),
                 "hcl": (d - 1) / (2 * (1 - r_bar)),
-                "small_kappa": d * r_bar,
             }
         )
     return pd.DataFrame(rows)
