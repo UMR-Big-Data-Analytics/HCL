@@ -1,8 +1,9 @@
-"""Overview table and critical-difference diagrams per embedding model for V-Measure, AMI, and ARI."""
+"""Overview table, critical-difference diagrams, and pairwise tests of HCL per embedding model."""
 
 import numpy as np
 import pandas as pd
 from critdd import Diagrams
+from scipy.stats import wilcoxon
 
 from hcl.definitions import ROOT_DIR
 from hcl.plotting.consts import CLUSTERER_LABELS, MODEL_LABELS, clusterer_label_order
@@ -68,10 +69,63 @@ def cd_diagram(df: pd.DataFrame) -> None:
     _save_critdd_diagram(diagram, "baselines_cd_2d.pdf", methods)
 
 
+def holm(p: np.ndarray) -> np.ndarray:
+    order = np.argsort(p)
+    adjusted = np.empty_like(p)
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(p) - rank) * p[i]))
+        adjusted[i] = running
+    return adjusted
+
+
+def pairwise_table(df: pd.DataFrame, alpha: float = 0.05) -> str:
+    """HCL vs. each competitor; the datasets are the samples and Holm corrects over all comparisons."""
+    competitors = [m for m in CD_METHODS if m != "HCL"]
+    per_dataset = df.groupby(["model", "dataset_name", "method"])[list(METRICS)].mean()
+    models = [m for m in MODEL_LABELS.values() if m in per_dataset.index.get_level_values(0)]
+    rows = []
+    for model in models:
+        for competitor in competitors:
+            for metric in METRICS:
+                scores = per_dataset.loc[model][metric].unstack("method")
+                diff = (scores["HCL"] - scores[competitor]).round(3)
+                p = wilcoxon(diff, zero_method="pratt").pvalue
+                rows.append(
+                    (model, competitor, metric, diff.mean(), (diff > 0).sum(), (diff == 0).sum(), (diff < 0).sum(), p)
+                )
+    table = pd.DataFrame(rows, columns=["model", "competitor", "metric", "delta", "win", "tie", "loss", "p"])
+    table["significant"] = holm(table["p"].to_numpy()) < alpha
+
+    lines = [
+        r"\begin{tabular}{ll" + "c" * len(METRICS) + "}",
+        r"\toprule",
+        "Model & Competitor & " + " & ".join(METRICS.values()) + r" \\",
+        r"\midrule",
+    ]
+    for i, model in enumerate(models):
+        if i > 0:
+            lines.append(r"\midrule")
+        for j, competitor in enumerate(competitors):
+            cells = []
+            for metric in METRICS:
+                row = table[
+                    (table["model"] == model) & (table["competitor"] == competitor) & (table["metric"] == metric)
+                ].iloc[0]
+                delta = f"{row.delta:+.3f}"
+                if row.significant:
+                    delta = rf"\textbf{{{delta}}}"
+                cells.append(f"{delta} ({row.win}/{row.tie}/{row.loss})")
+            lines.append(f"{model if j == 0 else ''} & {competitor} & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines)
+
+
 def main():
     df = load()
     TABLE_DIR.mkdir(parents=True, exist_ok=True)
     (TABLE_DIR / "baselines_overview.tex").write_text(overview_table(df))
+    (TABLE_DIR / "baselines_pairwise.tex").write_text(pairwise_table(df))
     cd_diagram(df)
 
 
