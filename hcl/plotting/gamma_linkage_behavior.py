@@ -65,12 +65,14 @@ def linkage_trees():
             ax=ax,
             orientation="right",
             no_labels=True,
+            truncate_mode="lastp",
+            p=50,
             color_threshold=np.inf,
             link_color_func=lambda _: "black",
             show_leaf_counts=False,
         )
         for collection in ax.collections:
-            collection.set_linewidth(0.2)
+            collection.set_linewidth(0.5)
         if isinstance(gamma, tuple):
             ax.set_title(r"$\gamma = 0.01$--$0.075$")
         else:
