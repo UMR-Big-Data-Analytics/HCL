@@ -47,29 +47,21 @@ def main():
     marker_map = {lab: marker_cycle[i % len(marker_cycle)] for i, lab in enumerate(labels)}
     palette = {label: DATASET_PALETTE[label] for label in labels}
 
-    fig, axes = plt.subplots(
-        1, 2, figsize=figure_size(columns=1, aspect=0.4, scale=0.9), sharey=True, layout="constrained"
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.55), layout="constrained")
+    sns.lineplot(
+        data=df_mean,
+        x="gamma",
+        y="pearson_corr_spherical",
+        hue="dataset_label",
+        hue_order=labels,
+        style="dataset_label",
+        palette=palette,
+        ax=ax,
     )
-    for ax, column, title in zip(
-        axes, ["pearson_corr", "pearson_corr_spherical"], ["Euclidean Ward", "Spherical Ward"], strict=True
-    ):
-        sns.lineplot(
-            data=df_mean,
-            x="gamma",
-            y=column,
-            hue="dataset_label",
-            hue_order=labels,
-            style="dataset_label",
-            palette=palette,
-            ax=ax,
-        )
-        ax.set_xscale("log")
-        ax.set_xlabel(r"$\gamma$")
-        ax.set_title(title)
-        ax.get_legend().remove()
-    axes[0].set_ylabel("Correlation")
-    handles, legend_labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, legend_labels, loc="outside lower center", ncol=4, frameon=False)
+    ax.set_xscale("log")
+    ax.set_xlabel(r"$\gamma$")
+    ax.set_ylabel("Correlation")
+    ax.legend(title=None, frameon=False)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "pearson_corr_gamma.pdf")
     plt.close(fig)
 
