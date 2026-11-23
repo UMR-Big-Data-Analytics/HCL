@@ -7,10 +7,14 @@ import scienceplots  # noqa: F401
 import seaborn as sns
 from critdd import Diagram, Diagrams
 from matplotlib import pyplot as plt
+from scipy.stats import wilcoxon
 
 from hcl.definitions import ROOT_DIR
+from hcl.plotting.baselines import holm
 from hcl.plotting.consts import (
+    CLUSTERER_COLORS,
     CLUSTERER_LABELS,
+    HIGHLIGHT_CLUSTERER,
     categorical_palette,
     clusterer_label_order,
     critdd_cycle_list,
@@ -235,6 +239,67 @@ def _write_metrics_critical_difference_diagram(df: pd.DataFrame) -> None:
     _save_critdd_diagram(diagram, "datasets_metrics_cd_2d.pdf", clusterer_order)
 
 
+MPL_MARKERS = {
+    "HCL": ("o", True),
+    "Ward": ("s", True),
+    "Spherical Ward": ("s", False),
+    "Gaussian VII": ("D", False),
+    "Single": ("X", True),
+    "Average": ("^", True),
+    "Complete": ("D", True),
+    "K-Means": ("p", True),
+    "Spherical KM": ("s", True),
+    "Spectral": ("v", True),
+    "moVMF": ("*", True),
+    "HDBSCAN$^+$": ("P", True),
+}
+
+
+def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
+    """Mean ranks per metric; bars connect HCL with the methods that are not significantly different from it
+    (Wilcoxon signed-rank tests over the datasets, Holm-corrected over the comparisons with HCL)."""
+    control = HIGHLIGHT_CLUSTERER
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=0.45), layout="constrained")
+    y, yticks = 0.0, []
+    for row, (metric, metric_label) in enumerate(METRICS.items()):
+        scores = _metric_scores(df, metric=metric, metric_label=metric_label)
+        ranks = scores.rank(axis=1, ascending=False).mean()
+        others = [c for c in scores.columns if c != control]
+        p = np.array([wilcoxon(scores[control], scores[c], zero_method="pratt").pvalue for c in others])
+        tied = [c for c, p_adjusted in zip(others, holm(p), strict=True) if p_adjusted >= alpha]
+        yticks.append(y)
+        ax.axhline(y, color="0.85", linewidth=0.6, zorder=0)
+        for i, method in enumerate(sorted(tied, key=lambda c: ranks[c])):
+            offset = y - 0.16 * (i + 1)
+            ax.plot([ranks[control], ranks[method]], [offset, offset], color="black", linewidth=0.9)
+        for method in scores.columns:
+            marker, filled = MPL_MARKERS[method]
+            color = "#" + CLUSTERER_COLORS[method]
+            ax.scatter(
+                ranks[method],
+                y,
+                marker=marker,
+                s=28,
+                facecolors=color if filled else "white",
+                edgecolors=color,
+                linewidths=0.9,
+                label=method if row == 0 else None,
+                zorder=3,
+            )
+        y -= 0.6 + 0.16 * len(tied)
+    ax.set_yticks(yticks, list(METRICS.values()))
+    ax.set_ylim(y + 0.3, 0.3)
+    ax.set_xlim(12.3, 0.7)
+    ax.set_xticks(range(1, 13))
+    ax.set_xlabel("Mean rank")
+    ax.tick_params(axis="y", which="both", length=0)
+    ax.tick_params(axis="x", which="minor", bottom=False, top=False)
+    ax.tick_params(axis="x", which="both", top=False)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    fig.legend(loc="outside lower center", ncol=4, frameon=False, columnspacing=1.0, handletextpad=0.2)
+    save_figure(fig, ROOT_DIR / "results" / "plots" / "datasets_control_cd.pdf")
+
+
 def _metric_scores(
     df: pd.DataFrame,
     *,
@@ -346,6 +411,7 @@ def main() -> None:
         metric_label="V-Measure",
     )
     _write_metrics_critical_difference_diagram(df)
+    _plot_control_diagram(df)
     for metric in ("ami_nearest", "ari_nearest"):
         _write_2d_critical_difference_diagram(df, metric=metric, metric_label=METRICS[metric])
 
