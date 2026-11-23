@@ -29,7 +29,7 @@ from hcl.utils.parallel import gather, task
 SPLITS = 25
 VARIANTS = [
     ("HCL", "hcl", 0.075),
-    ("Gaussian VII", "gaussian_vii", 0.075),
+    ("Gaussian VII", "gaussian_vii", 0.5),
     ("Banerjee (delta=0.01)", "banerjee", 0.01),
     ("Banerjee (delta=0.02)", "banerjee", 0.02),
     ("Banerjee (delta=0.075)", "banerjee", 0.075),

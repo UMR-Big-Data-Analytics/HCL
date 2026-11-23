@@ -13,7 +13,7 @@ METHODS = [
     ),
     (
         "GaussianVII",
-        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.075, linkage_fn="gaussian_vii", **kwargs),
+        lambda n_clusters, **kwargs: HclHAC(n_clusters=n_clusters, gamma=0.5, linkage_fn="gaussian_vii", **kwargs),
     ),
     (
         "Ward",
