@@ -2,8 +2,8 @@
 
 All variants run in the same Python/NumPy implementation, so optimized C implementations of Ward (SciPy,
 fastcluster) do not skew the comparison. HCL is run with the generic algorithm of Muellner (2011) and with a
-priority queue over all pairs, spherical Ward with the same generic algorithm, and Euclidean Ward with the
-Nearest-Neighbor-Chain algorithm, its best available algorithm, which requires a reducible linkage.
+priority queue over all pairs; Ward is run with the same generic algorithm and with the Nearest-Neighbor-Chain
+algorithm, its best available algorithm, which requires a reducible linkage.
 """
 
 import argparse
@@ -26,7 +26,7 @@ REPEATS = 3
 LINKAGES = {
     "HCL (generic)": ("hcl", 0.075, "generic"),
     "HCL (priority queue)": ("hcl", 0.075, "heap"),
-    "Spherical Ward (generic)": ("spherical_ward", 0.0, "generic"),
+    "Ward (generic)": ("ward", 0.0, "generic"),
     "Ward (NN-chain)": ("ward", 0.0, "nn_chain"),
 }
 # The priority queue stores O(n^2) Python tuples (about 5 GB for n=8000)
