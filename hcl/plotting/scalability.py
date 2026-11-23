@@ -15,7 +15,7 @@ def main():
     stats = df.groupby(["linkage", "n"])["runtime_s"].agg(["mean", "std"]).reset_index()
     palette = categorical_palette(sorted(stats["linkage"].unique()))
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=0.75, scale=0.5), layout="constrained")
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=1.1, scale=0.5), layout="constrained")
     for linkage, frame in stats.groupby("linkage"):
         slope = np.polyfit(np.log(frame["n"]), np.log(frame["mean"]), 1)[0]
         ax.errorbar(
@@ -30,7 +30,7 @@ def main():
     ax.set_yscale("log")
     ax.set_xlabel("$n$")
     ax.set_ylabel("Runtime [s]")
-    ax.legend(title="Log-log slope", loc="lower right")
+    fig.legend(title="Log-log slope", loc="outside lower center", ncol=1, frameon=False)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "scalability.pdf")
 
 

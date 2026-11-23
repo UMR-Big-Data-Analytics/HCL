@@ -1,8 +1,9 @@
 """Runtime of HCL and Ward for growing n.
 
 All variants run in the same Python/NumPy implementation, so optimized C implementations of Ward (SciPy,
-fastcluster) do not skew the comparison. Ward is run with the generic algorithm used for HCL and with the
-Nearest-Neighbor-Chain algorithm, which requires a reducible linkage.
+fastcluster) do not skew the comparison. HCL is run with the generic algorithm of Muellner (2011) and with a
+priority queue over all pairs; Ward is run with the same generic algorithm and with the Nearest-Neighbor-Chain
+algorithm, its best available algorithm, which requires a reducible linkage.
 """
 
 import argparse
@@ -23,13 +24,13 @@ MODEL = "intfloat/multilingual-e5-large"
 SIZES = [1000, 2000, 4000, 8000, 16000]
 REPEATS = 3
 LINKAGES = {
-    "HCL": ("hcl", 0.075, "generic"),
-    "HCL (heap)": ("hcl", 0.075, "heap"),
+    "HCL (generic)": ("hcl", 0.075, "generic"),
+    "HCL (priority queue)": ("hcl", 0.075, "heap"),
     "Ward (generic)": ("ward", 0.0, "generic"),
     "Ward (NN-chain)": ("ward", 0.0, "nn_chain"),
 }
 # The priority queue stores O(n^2) Python tuples (about 5 GB for n=8000)
-MAX_N = {"HCL (heap)": 8000}
+MAX_N = {"HCL (priority queue)": 8000}
 
 
 def main():
