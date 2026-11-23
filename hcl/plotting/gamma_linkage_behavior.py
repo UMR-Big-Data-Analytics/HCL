@@ -66,7 +66,7 @@ def linkage_trees():
             orientation="right",
             no_labels=True,
             truncate_mode="lastp",
-            p=50,
+            p=100,
             color_threshold=np.inf,
             link_color_func=lambda _: "black",
             show_leaf_counts=False,
