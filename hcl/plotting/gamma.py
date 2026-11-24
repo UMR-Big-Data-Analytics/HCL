@@ -7,6 +7,7 @@ from matplotlib import pyplot as plt
 from hcl.definitions import ROOT_DIR
 from hcl.plotting.consts import dataset_display_name, figure_size, save_figure, setup_publication_style
 
+
 def main():
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
