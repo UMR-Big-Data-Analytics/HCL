@@ -39,7 +39,7 @@ def linkage_trees():
         k = np.unique(dataset.labels).shape[0]
         hcl_small = HclHAC(n_clusters=k, gamma=0.01)
         hcl_large = HclHAC(n_clusters=k, gamma=0.05)
-        hcl_progressive = HclHAC(n_clusters=k, gamma=(0.01, 0.075), progressive=True)
+        hcl_progressive = HclHAC(n_clusters=k, gamma=(0.025, 0.075), progressive=True)
         hcl_small.fit(dataset.embeddings)
         hcl_large.fit(dataset.embeddings)
         hcl_progressive.fit(dataset.embeddings)
@@ -55,7 +55,7 @@ def linkage_trees():
     fig, axes = plt.subplots(1, 3, figsize=figure_size(columns=1, aspect=0.45, scale=0.7), layout="constrained")
     for ax, gamma, linkage in zip(
         axes,
-        [0.01, 0.05, (0.01, 0.075)],
+        [0.01, 0.05, (0.025, 0.075)],
         [linkage_small, linkage_large, linkage_progressive],
         strict=False,
     ):
@@ -74,7 +74,7 @@ def linkage_trees():
         for collection in ax.collections:
             collection.set_linewidth(0.5)
         if isinstance(gamma, tuple):
-            ax.set_title(r"$\gamma = 0.01$--$0.075$")
+            ax.set_title(r"$\gamma = 0.025$--$0.075$")
         else:
             ax.set_title(rf"$\gamma = {gamma}$")
         ax.set_xticks([])
@@ -119,8 +119,8 @@ def main():
         )
         max_val = dataset_df["ari_hcl"].max() * 1.05
 
-        df_hcl_prog = dataset_df[dataset_df["gamma"] == "(0.01, 0.075)"].drop_duplicates().sort_values("k")
-        ax.plot(df_hcl_prog["k"], df_hcl_prog["ari_hcl"], color=gamma_palette["(0.01, 0.075)"], linestyle="--")
+        df_hcl_prog = dataset_df[dataset_df["gamma"] == "(0.025, 0.075)"].drop_duplicates().sort_values("k")
+        ax.plot(df_hcl_prog["k"], df_hcl_prog["ari_hcl"], color=gamma_palette["(0.025, 0.075)"], linestyle="--")
         ax.axvline(float(n_true_clusters), color="red", linestyle=":", linewidth=0.9)
 
         ax.set_xscale("log")
@@ -145,9 +145,9 @@ def main():
         Line2D(
             [0],
             [0],
-            color=gamma_palette["(0.01, 0.075)"],
+            color=gamma_palette["(0.025, 0.075)"],
             linestyle="--",
-            label=r"$\gamma = 0.01$--$0.075$",
+            label=r"$\gamma = 0.025$--$0.075$",
         ),
     ]
     fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False)

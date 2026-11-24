@@ -57,7 +57,7 @@ def compute_tree_trajectory(
 
 def main():
     model_name = get_config()["main_model"]
-    gammas = [0.01, 0.025, 0.05, 0.075, 0.1, (0.01, 0.075)]
+    gammas = [0.01, 0.025, 0.05, 0.075, 0.1, (0.025, 0.075)]
     datasets = [
         (TextDatasets.DBPEDIA_14, "DBPedia"),
         (TextDatasets.BUILT_BENCH_CLUSTERING_P2P, "BuiltBenchP2P"),
