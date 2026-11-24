@@ -79,7 +79,7 @@ def holm(p: np.ndarray) -> np.ndarray:
 
 
 def pairwise_table(df: pd.DataFrame, alpha: float = 0.05) -> str:
-    """HCL vs. each competitor; Holm corrects separately for the 12 comparisons per model."""
+    """HCL vs. each competitor; Holm corrects separately for the four comparisons per model and metric."""
     competitors = [m for m in CD_METHODS if m != "HCL"]
     per_dataset = df.groupby(["model", "dataset_name", "method"])[list(METRICS)].mean()
     models = [m for m in MODEL_LABELS.values() if m in per_dataset.index.get_level_values(0)]
@@ -94,7 +94,7 @@ def pairwise_table(df: pd.DataFrame, alpha: float = 0.05) -> str:
                     (model, competitor, metric, diff.mean(), (diff > 0).sum(), (diff == 0).sum(), (diff < 0).sum(), p)
                 )
     table = pd.DataFrame(rows, columns=["model", "competitor", "metric", "delta", "win", "tie", "loss", "p"])
-    table["significant"] = table.groupby("model")["p"].transform(lambda p: holm(p.to_numpy()) < alpha)
+    table["significant"] = table.groupby(["model", "metric"])["p"].transform(lambda p: holm(p.to_numpy()) < alpha)
 
     lines = [
         r"\begin{tabular}{ll" + "c" * len(METRICS) + "}",
