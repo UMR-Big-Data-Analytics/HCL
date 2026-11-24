@@ -1,5 +1,6 @@
 """Select gamma as the value with the highest mean AMI on the hold-out datasets."""
 
+import argparse
 import os
 from typing import Any
 
@@ -20,24 +21,29 @@ SELECTION_METRIC = "ami"
 
 
 @task
-def run(x: np.ndarray, y: np.ndarray, gamma: float, dataset_name: str, split: int) -> dict[str, Any]:
+def run(x: np.ndarray, y: np.ndarray, gamma: float, dataset_name: str, split: int, linkage_fn: str) -> dict[str, Any]:
     n_clusters = int(np.unique(y).shape[0])
-    result = evaluate(HclHAC(n_clusters=n_clusters, gamma=gamma), dataset_name, x, y)
+    result = evaluate(HclHAC(n_clusters=n_clusters, gamma=gamma, linkage_fn=linkage_fn), dataset_name, x, y)
     return {**result.to_dict(), "gamma": gamma, "split": split}
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--linkage", default="hcl", choices=["hcl", "gaussian_vii"])
+    args = parser.parse_args()
+
     jobs = []
     for dataset in HOLDOUT_DATASETS:
         data = DatasetManager(HOLDOUT_MODEL).get(dataset)
         for split in range(SPLITS):
             x, y = prepare_data(data.embeddings, data.labels, n=1000, seed=split)
             for gamma in GAMMAS:
-                jobs.append(run(x, y, gamma, dataset.value.technical_name, split))
+                jobs.append(run(x, y, gamma, dataset.value.technical_name, split, args.linkage))
 
     df = pd.DataFrame(gather(jobs, show_progress=True))
     os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
-    df.to_csv(ROOT_DIR / "results" / "data" / "explore_gamma_holdout.csv", index=False)
+    suffix = "" if args.linkage == "hcl" else f"_{args.linkage}"
+    df.to_csv(ROOT_DIR / "results" / "data" / f"explore_gamma_holdout{suffix}.csv", index=False)
 
     best = df.groupby("gamma")[SELECTION_METRIC].mean().idxmax()
     print(f"Selected gamma: {best:.4f}")
