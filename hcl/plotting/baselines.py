@@ -13,14 +13,13 @@ from hcl.plotting.latex_table import TOP3_STYLES
 DATA_DIR = ROOT_DIR / "results" / "data"
 TABLE_DIR = ROOT_DIR / "results" / "tables"
 
-METRICS = {"v_measure_effective": "V-Measure", "ami": "AMI", "ari": "ARI"}
+METRICS = {"v_measure_nearest": "V-Measure", "ami": "AMI", "ari": "ARI"}
 CD_METHODS = ["HCL", "Ward", "Spherical Ward", "Gaussian VII", "Spherical KM"]
 
 
 def load() -> pd.DataFrame:
     df = pd.read_csv(DATA_DIR / "explore_embedding_models.csv")
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
-    df["v_measure_effective"] = df["v_measure"] * (1 - df["noise_fraction"])
     # Noise points of HDBSCAN+ are assigned to the nearest cluster; equal to ami/ari for all other methods
     df["ami"] = df["ami_nearest"]
     df["ari"] = df["ari_nearest"]

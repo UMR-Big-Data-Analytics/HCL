@@ -137,8 +137,8 @@ def _write_metric_latex_table(
 
 # For HDBSCAN+, the *_nearest metrics assign noise points to the nearest cluster; for all other methods they are
 # identical to the plain metrics.
-METRICS = {"v_measure_effective": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
-TABLE_LABELS = {"v_measure_effective": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+METRICS = {"v_measure_nearest": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+TABLE_LABELS = {"v_measure_nearest": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
 
 
 def _write_combined_metric_table(df: pd.DataFrame) -> None:
@@ -377,37 +377,36 @@ def main() -> None:
     df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
-    df["v_measure_effective"] = df["v_measure"] * (1.0 - df["noise_fraction"])
 
     _plot_metric_table(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
         metric_label="V-Measure",
         filename="datasets_v_measure.pdf",
     )
     _write_metric_heatmap(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
         statistic="mean",
     )
     _write_metric_latex_table(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
     )
     _write_combined_metric_table(df)
     _write_metric_heatmap(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
         statistic="std",
     )
     _write_critical_difference_diagram(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
         metric_label="V-Measure",
     )
     _write_2d_critical_difference_diagram(
         df,
-        metric="v_measure_effective",
+        metric="v_measure_nearest",
         metric_label="V-Measure",
     )
     _write_metrics_critical_difference_diagram(df)
