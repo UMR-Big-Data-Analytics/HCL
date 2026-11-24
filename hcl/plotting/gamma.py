@@ -12,24 +12,38 @@ def main():
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
 
-    df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_gamma_holdout.csv")
-    df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
-    # Average over the random splits per hold-out dataset
-    df = df.groupby(["dataset_label", "gamma"], as_index=False)[["v_measure", "ami", "ari"]].mean()
-    df_mean = df[["gamma", "v_measure", "ami", "ari"]].groupby(["gamma"]).mean().sort_index()
-    dataset_labels = sorted(df["dataset_label"].unique().tolist())
+    datasets = []
+    for path in ["explore_gamma_holdout.csv", "explore_gamma.csv"]:
+        frame = pd.read_csv(ROOT_DIR / "results" / "data" / path)
+        if "gamma" not in frame:
+            frame["gamma"] = frame["params"].apply(lambda p: eval(p)["gamma"])
+        frame["dataset_label"] = frame["dataset_name"].map(dataset_display_name)
+        frame = frame.groupby(["dataset_label", "gamma"], as_index=False)[["v_measure", "ami", "ari"]].mean()
+        datasets.append(frame)
 
     fig, axes = plt.subplots(
-        1, 3, figsize=figure_size(columns=1, aspect=0.3), sharex=True, sharey=True, layout="constrained"
+        2,
+        3,
+        figsize=figure_size(columns=1, aspect=0.65),
+        sharex=True,
+        sharey=True,
+        layout="constrained",
     )
-    for ax, metric, ylabel in zip(axes, ["v_measure", "ami", "ari"], ["V-Measure", "AMI", "ARI"], strict=True):
-        for dataset_label in dataset_labels:
-            df_unique = df[df["dataset_label"] == dataset_label].sort_values("gamma")
-            ax.plot(df_unique["gamma"], df_unique[metric], color="grey", alpha=0.5)
-        ax.plot(df_mean.index, df_mean[metric], linestyle="--", color="blue")
-        ax.set_title(ylabel)
-        ax.set_xlabel("$\\gamma$")
-    axes[0].set_ylabel("Score")
+    for row, (df, row_label) in enumerate(zip(datasets, ["Hold-out", "Evaluation"], strict=True)):
+        df_mean = df.groupby("gamma")[["v_measure", "ami", "ari"]].mean()
+        for col, (metric, ylabel) in enumerate(
+            zip(["v_measure", "ami", "ari"], ["V-Measure", "AMI", "ARI"], strict=True)
+        ):
+            ax = axes[row, col]
+            for dataset_label in sorted(df["dataset_label"].unique()):
+                values = df[df["dataset_label"] == dataset_label].sort_values("gamma")
+                ax.plot(values["gamma"], values[metric], color="grey", alpha=0.35)
+            ax.plot(df_mean.index, df_mean[metric], linestyle="--", color="blue")
+            ax.set_xlabel(r"$\gamma$")
+            if row == 0:
+                ax.set_title(ylabel)
+            if col == 0:
+                ax.set_ylabel(f"{row_label}\nScore")
 
     save_figure(fig, ROOT_DIR / "results" / "plots" / "gamma.pdf")
 
