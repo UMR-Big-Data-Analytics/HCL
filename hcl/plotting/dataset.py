@@ -138,6 +138,7 @@ def _write_metric_latex_table(
 # For HDBSCAN+, the *_nearest metrics assign noise points to the nearest cluster; for all other methods they are
 # identical to the plain metrics.
 METRICS = {"v_measure_nearest": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+ORACLE_LABEL = "HCL (oracle)"
 TABLE_LABELS = {"v_measure_nearest": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
 
 
@@ -150,10 +151,19 @@ def _write_combined_metric_table(df: pd.DataFrame) -> None:
         )
         for metric, label in TABLE_LABELS.items()
     }
+    oracle_path = ROOT_DIR / "results" / "data" / "explore_hcl_oracle.csv"
+    unranked: tuple[str, ...] = ()
+    if oracle_path.exists():
+        oracle = pd.read_csv(oracle_path)
+        oracle["dataset_label"] = oracle["dataset_name"].map(dataset_display_name)
+        oracle = oracle.set_index("dataset_label")
+        for metric, label in TABLE_LABELS.items():
+            tables[label][ORACLE_LABEL] = oracle[metric].reindex(dataset_order)
+        unranked = (ORACLE_LABEL,)
     for table in tables.values():
         table.loc["Mean"] = table.mean(axis=0)
     path = ROOT_DIR / "results" / "tables" / "datasets_metrics_mean.tex"
-    path.write_text(grouped_top3_latex(tables), encoding="utf-8")
+    path.write_text(grouped_top3_latex(tables, unranked=unranked), encoding="utf-8")
 
 
 def _write_metric_heatmap(

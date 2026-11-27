@@ -119,16 +119,25 @@ TOP3_STYLES = (r"\textbf{{\uline{{{}}}}}", r"\textbf{{\dashuline{{{}}}}}", r"\te
 
 
 def grouped_top3_latex(
-    tables: dict[str, pd.DataFrame], *, index_name: str = "Dataset", mean_index: str = "Mean"
+    tables: dict[str, pd.DataFrame],
+    *,
+    index_name: str = "Dataset",
+    mean_index: str = "Mean",
+    unranked: tuple[str, ...] = (),
 ) -> str:
-    """One table with a column group per algorithm and the top-3 values marked per row and metric."""
+    """One table with a column group per algorithm and the top-3 values marked per row and metric.
+
+    Columns in *unranked* are shown after a double rule in grey and never take part in the ranking.
+    """
     metric_labels = list(tables)
     rounded = {label: table.round(3) for label, table in tables.items()}
     first = rounded[metric_labels[0]]
     algorithms = list(first.columns)
     n_metrics = len(metric_labels)
     lines = [
-        r"\begin{tabular}{l" + "|".join(["c" * n_metrics] * len(algorithms)) + "}",
+        r"\begin{tabular}{l"
+        + "".join(("||" if a in unranked else "|" if i else "") + "c" * n_metrics for i, a in enumerate(algorithms))
+        + "}",
         r"\toprule",
         " & "
         + " & ".join(rf"\multicolumn{{{n_metrics}}}{{c}}{{{_render_label(str(a))}}}" for a in algorithms)
@@ -140,12 +149,18 @@ def grouped_top3_latex(
     for row in first.index:
         if row == mean_index:
             lines.append(r"\midrule")
-        top3 = {label: rounded[label].loc[row].drop_duplicates().nlargest(3).tolist() for label in metric_labels}
+        top3 = {
+            label: rounded[label].loc[row].drop(list(unranked), errors="ignore").drop_duplicates().nlargest(3).tolist()
+            for label in metric_labels
+        }
         cells = []
         for algorithm in algorithms:
             for label in metric_labels:
                 value = rounded[label].loc[row, algorithm] + 0.0
                 cell = f"{value:.3f}".replace("0.", ".", 1).replace("-.000", ".000")
+                if algorithm in unranked:
+                    cells.append(rf"\textcolor{{gray}}{{{cell}}}")
+                    continue
                 rank = top3[label].index(value) if value in top3[label] else None
                 cells.append(TOP3_STYLES[rank].format(cell) if rank is not None else cell)
         row_label = r"\textbf{Mean}" if row == mean_index else _render_label(str(row))
