@@ -183,7 +183,7 @@ if __name__ == "__main__":
     land_pts_3d, coastlines = create_dotted_globe()
 
     K_CLUSTERS = 28
-    gammas = [100, 0.01, 0.001]
+    gammas = [0.01, 0.001]
 
     ward = HclHAC(n_clusters=K_CLUSTERS, gamma=0.0, linkage_fn="spherical_ward")
     labels_ward = ward.fit_predict(X_earth) - 1
@@ -314,7 +314,7 @@ if __name__ == "__main__":
         ax.view_init(elev=elev, azim=azim)
 
         if i_v == 0:
-            ax.set_title("Spherical Ward", fontsize=16, pad=16)
+            ax.set_title("Spherical Ward\nHCL, $\\gamma=100$", fontsize=16, pad=4)
         # ax.text2D(0.0, 0.5, view_name, transform=ax.transAxes, fontsize=16, rotation=90, va='center', ha='right', weight='bold')
 
         for i_g, g in enumerate(gammas):
