@@ -12,7 +12,12 @@ def main():
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_scalability.csv")
-    stats = df.groupby(["linkage", "n"])["runtime_s"].agg(["mean", "std"]).reset_index()
+    stats = (
+        df[df["linkage"] != "HCL (priority queue)"]
+        .groupby(["linkage", "n"])["runtime_s"]
+        .agg(["mean", "std"])
+        .reset_index()
+    )
     palette = categorical_palette(sorted(stats["linkage"].unique()))
 
     fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=0.5, scale=0.8), layout="constrained")

@@ -183,7 +183,7 @@ if __name__ == "__main__":
     land_pts_3d, coastlines = create_dotted_globe()
 
     K_CLUSTERS = 28
-    gammas = [0.01, 0.001]
+    gammas = [100, 0.01, 0.001]
 
     ward = HclHAC(n_clusters=K_CLUSTERS, gamma=0.0, linkage_fn="spherical_ward")
     labels_ward = ward.fit_predict(X_earth) - 1
