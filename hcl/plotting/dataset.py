@@ -269,6 +269,12 @@ def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
     """Mean ranks per metric; bars connect HCL with the methods that are not significantly different from it
     (Wilcoxon signed-rank tests over the datasets, Holm-corrected over the comparisons with HCL)."""
     control = HIGHLIGHT_CLUSTERER
+    oracle_path = ROOT_DIR / "results" / "data" / "explore_hcl_oracle.csv"
+    oracle = None
+    if oracle_path.exists():
+        oracle = pd.read_csv(oracle_path)
+        oracle["dataset_label"] = oracle["dataset_name"].map(dataset_display_name)
+        oracle = oracle.set_index("dataset_label")
     fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=0.45), layout="constrained")
     y, yticks = 0.0, []
     for row, (metric, metric_label) in enumerate(METRICS.items()):
@@ -294,6 +300,21 @@ def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
                 edgecolors=color,
                 linewidths=0.9,
                 label=method if row == 0 else None,
+                zorder=3,
+            )
+        if oracle is not None:
+            # Rank the oracle in place of HCL, so that the ranks of all other methods stay unchanged
+            field = scores.drop(columns=control).assign(oracle=oracle[metric].reindex(scores.index))
+            oracle_rank = field.rank(axis=1, ascending=False)["oracle"].mean()
+            ax.scatter(
+                oracle_rank,
+                y,
+                marker="o",
+                s=28,
+                facecolors="white",
+                edgecolors="0.45",
+                linewidths=0.9,
+                label=ORACLE_LABEL if row == 0 else None,
                 zorder=3,
             )
         y -= 0.6 + 0.16 * len(tied)
