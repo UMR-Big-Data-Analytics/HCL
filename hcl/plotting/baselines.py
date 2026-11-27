@@ -14,6 +14,7 @@ DATA_DIR = ROOT_DIR / "results" / "data"
 TABLE_DIR = ROOT_DIR / "results" / "tables"
 
 METRICS = {"v_measure_nearest": "V-Measure", "ami": "AMI", "ari": "ARI"}
+ORACLE_LABEL = "HCL (oracle)"
 CD_METHODS = ["HCL", "Ward", "Spherical Ward", "Gaussian VII", "Spherical KM"]
 
 
@@ -50,8 +51,26 @@ def overview_table(df: pd.DataFrame) -> str:
                 ranks = [i for i, v in enumerate(top3[(model, metric)]) if np.isclose(round(value, 3), v)]
                 cells.append(TOP3_STYLES[ranks[0]].format(cell) if ranks else cell)
         lines.append(f"{method} & " + " & ".join(cells) + r" \\")
+    oracle = load_oracle()
+    if not oracle.empty:
+        cells = []
+        for model in models:
+            for metric in METRICS:
+                value = oracle.get((model, metric))
+                cells.append("--" if value is None else rf"\textcolor{{gray}}{{{value:.3f}}}")
+        lines += [r"\midrule", rf"\textcolor{{gray}}{{{ORACLE_LABEL}}} & " + " & ".join(cells) + r" \\"]
     lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines)
+
+
+def load_oracle() -> pd.Series:
+    """Mean oracle score per (model, metric) over the datasets; the oracle is label-informed and never ranked."""
+    frames = [pd.read_csv(path) for path in sorted(DATA_DIR.glob("explore_hcl_oracle*.csv")) if "_raw" not in path.name]
+    if not frames:
+        return pd.Series(dtype=float)
+    oracle = pd.concat(frames).rename(columns={"ami_nearest": "ami", "ari_nearest": "ari"})
+    oracle["model"] = oracle["model_name"].map(MODEL_LABELS)
+    return oracle.melt(id_vars="model", value_vars=list(METRICS)).groupby(["model", "variable"])["value"].mean()
 
 
 def cd_diagram(df: pd.DataFrame) -> None:
