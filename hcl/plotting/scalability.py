@@ -35,7 +35,7 @@ def main():
     ax.set_yscale("log")
     ax.set_xlabel("$n$")
     ax.set_ylabel("Runtime [s]")
-    fig.legend(title="Log-log slope", loc="outside right center", frameon=False)
+    fig.legend(title="Log-log slope", loc="outside lower center", ncol=3, frameon=False)
     save_figure(fig, ROOT_DIR / "results" / "plots" / "scalability.pdf")
 
 
