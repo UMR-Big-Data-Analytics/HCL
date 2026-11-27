@@ -20,7 +20,8 @@ def main():
     )
     palette = categorical_palette(sorted(stats["linkage"].unique()))
 
-    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=1.0, scale=0.65), layout="constrained")
+    fig, ax = plt.subplots(figsize=figure_size(columns=1, aspect=1.0, scale=0.5), layout="constrained")
+    ax.set_box_aspect(1)
     for linkage, frame in stats.groupby("linkage"):
         slope = np.polyfit(np.log(frame["n"]), np.log(frame["mean"]), 1)[0]
         ax.errorbar(
