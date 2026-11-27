@@ -127,7 +127,7 @@ def grouped_top3_latex(
 ) -> str:
     """One table with a column group per algorithm and the top-3 values marked per row and metric.
 
-    Columns in *unranked* are shown after a double rule in grey and never take part in the ranking.
+    Columns in *unranked* are shown after a double rule and never take part in the ranking.
     """
     metric_labels = list(tables)
     rounded = {label: table.round(3) for label, table in tables.items()}
@@ -159,7 +159,7 @@ def grouped_top3_latex(
                 value = rounded[label].loc[row, algorithm] + 0.0
                 cell = f"{value:.3f}".replace("0.", ".", 1).replace("-.000", ".000")
                 if algorithm in unranked:
-                    cells.append(rf"\textcolor{{gray}}{{{cell}}}")
+                    cells.append(cell)
                     continue
                 rank = top3[label].index(value) if value in top3[label] else None
                 cells.append(TOP3_STYLES[rank].format(cell) if rank is not None else cell)
