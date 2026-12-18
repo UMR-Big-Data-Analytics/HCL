@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 import scienceplots  # noqa: F401
 import seaborn as sns
-from critdd import Diagram, Diagrams
 from matplotlib import pyplot as plt
 from scipy.stats import wilcoxon
 
@@ -17,18 +16,33 @@ from hcl.plotting.consts import (
     HIGHLIGHT_CLUSTERER,
     categorical_palette,
     clusterer_label_order,
-    critdd_cycle_list,
-    critdd_preamble,
     dataset_display_name,
     figure_size,
     page_aspect_limit,
     save_figure,
     setup_publication_style,
 )
-from hcl.plotting.embedding_models import _save_critdd_diagram
 from hcl.plotting.latex_table import grouped_top3_latex, style_top3_latex
 
 LANDSCAPE_ASPECT = 1 / np.sqrt(2)
+METRICS = {"v_measure_nearest": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+ORACLE_LABEL = "HCL (oracle)"
+TABLE_LABELS = {"v_measure_nearest": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
+
+MPL_MARKERS = {
+    "HCL": ("o", True),
+    "Ward": ("s", True),
+    "Spherical Ward": ("s", False),
+    "Gaussian VII": ("D", False),
+    "Single": ("X", True),
+    "Average": ("^", True),
+    "Complete": ("D", True),
+    "K-Means": ("p", True),
+    "Spherical KM": ("s", True),
+    "Spectral": ("v", True),
+    "moVMF": ("*", True),
+    "HDBSCAN$^+$": ("P", True),
+}
 
 
 def _clusterer_order(df: pd.DataFrame) -> list[str]:
@@ -36,7 +50,7 @@ def _clusterer_order(df: pd.DataFrame) -> list[str]:
     return clusterer_label_order(present)
 
 
-def _plot_metric_table(
+def plot_metric_table(
     df: pd.DataFrame,
     *,
     metric: str,
@@ -92,7 +106,7 @@ def _plot_metric_table(
     plt.close(fig)
 
 
-def _write_metric_latex_table(
+def write_metric_latex_table(
     df: pd.DataFrame,
     *,
     metric: str,
@@ -135,14 +149,7 @@ def _write_metric_latex_table(
         f.write(appendix_latex)
 
 
-# For HDBSCAN+, the *_nearest metrics assign noise points to the nearest cluster; for all other methods they are
-# identical to the plain metrics.
-METRICS = {"v_measure_nearest": "V-Measure", "ami_nearest": "AMI", "ari_nearest": "ARI"}
-ORACLE_LABEL = "HCL (oracle)"
-TABLE_LABELS = {"v_measure_nearest": "V", "ami_nearest": "AMI", "ari_nearest": "ARI"}
-
-
-def _write_combined_metric_table(df: pd.DataFrame) -> None:
+def write_combined_metric_table(df: pd.DataFrame) -> None:
     dataset_order = sorted(df["dataset_label"].unique())
     clusterer_order = _clusterer_order(df)
     tables = {
@@ -166,7 +173,7 @@ def _write_combined_metric_table(df: pd.DataFrame) -> None:
     path.write_text(grouped_top3_latex(tables, unranked=unranked), encoding="utf-8")
 
 
-def _write_metric_heatmap(
+def write_metric_heatmap(
     df: pd.DataFrame,
     *,
     metric: str,
@@ -214,60 +221,7 @@ def _write_metric_heatmap(
     plt.close(fig)
 
 
-def _write_critical_difference_diagram(
-    df: pd.DataFrame,
-    *,
-    metric: str,
-    metric_label: str,
-) -> None:
-    scores = _metric_scores(df, metric=metric, metric_label=metric_label)
-    diagram = Diagram(
-        scores.to_numpy(),
-        treatment_names=scores.columns,
-        maximize_outcome=True,
-    )
-    options = {
-        "alpha": 0.05,
-        "adjustment": "holm",
-        "reverse_x": True,
-        "axis_options": {
-            "every label/.style": "font=\\normalsize",
-        },
-        "tikzpicture_options": {"treatment label/.style": "font=\\normalsize"},
-    }
-    stem = f"datasets_{metric}_cd"
-    diagram.to_file(ROOT_DIR / "results" / "tables" / f"{stem}.tex", **options)
-    diagram.to_file(ROOT_DIR / "results" / "plots" / f"{stem}.pdf", **options)
-
-
-def _write_metrics_critical_difference_diagram(df: pd.DataFrame) -> None:
-    clusterer_order = _clusterer_order(df)
-    scores = [_metric_scores(df, metric=metric, metric_label=label).to_numpy() for metric, label in METRICS.items()]
-    diagram = Diagrams(
-        scores, diagram_names=list(METRICS.values()), treatment_names=clusterer_order, maximize_outcome=True
-    )
-    _save_critdd_diagram(diagram, "datasets_metrics_cd_2d.pdf", clusterer_order)
-
-
-MPL_MARKERS = {
-    "HCL": ("o", True),
-    "Ward": ("s", True),
-    "Spherical Ward": ("s", False),
-    "Gaussian VII": ("D", False),
-    "Single": ("X", True),
-    "Average": ("^", True),
-    "Complete": ("D", True),
-    "K-Means": ("p", True),
-    "Spherical KM": ("s", True),
-    "Spectral": ("v", True),
-    "moVMF": ("*", True),
-    "HDBSCAN$^+$": ("P", True),
-}
-
-
 def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
-    """Mean ranks per metric; bars connect HCL with the methods that are not significantly different from it
-    (Wilcoxon signed-rank tests over the datasets, Holm-corrected over the comparisons with HCL)."""
     control = HIGHLIGHT_CLUSTERER
     oracle_path = ROOT_DIR / "results" / "data" / "explore_hcl_oracle.csv"
     oracle = None
@@ -285,9 +239,15 @@ def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
         tied = [c for c, p_adjusted in zip(others, holm(p), strict=True) if p_adjusted >= alpha]
         yticks.append(y)
         ax.axhline(y, color="0.85", linewidth=0.6, zorder=0)
-        for i, method in enumerate(sorted(tied, key=lambda c: ranks[c])):
-            offset = y - 0.16 * (i + 1)
-            ax.plot([ranks[control], ranks[method]], [offset, offset], color="black", linewidth=0.9)
+        if tied:
+            control_group_ranks = ranks[[control, *tied]]
+            offset = y - 0.16
+            ax.plot(
+                [control_group_ranks.min(), control_group_ranks.max()],
+                [offset, offset],
+                color="black",
+                linewidth=0.9,
+            )
         for method in scores.columns:
             marker, filled = MPL_MARKERS[method]
             color = "#" + CLUSTERER_COLORS[method]
@@ -317,7 +277,7 @@ def _plot_control_diagram(df: pd.DataFrame, alpha: float = 0.05) -> None:
                 label=ORACLE_LABEL if row == 0 else None,
                 zorder=3,
             )
-        y -= 0.6 + 0.16 * len(tied)
+        y -= 0.6 + 0.16 * bool(tied)
     ax.set_yticks(yticks, list(METRICS.values()))
     ax.set_ylim(y + 0.3, 0.3)
     ax.set_xlim(12.3, 0.7)
@@ -350,55 +310,6 @@ def _metric_scores(
     return scores
 
 
-def _write_2d_critical_difference_diagram(
-    df: pd.DataFrame,
-    *,
-    metric: str,
-    metric_label: str,
-) -> None:
-    dataset_order = sorted(df["dataset_label"].unique())
-    clusterer_order = _clusterer_order(df)
-    score_tables = []
-    for dataset_label in dataset_order:
-        scores = (
-            df[df["dataset_label"] == dataset_label]
-            .pivot(
-                index="split",
-                columns="clusterer_label",
-                values=metric,
-            )
-            .reindex(columns=clusterer_order)
-        )
-        if scores.isna().any(axis=None):
-            missing = int(scores.isna().sum().sum())
-            msg = f"Cannot create {metric_label} 2D diagram for {dataset_label}: {missing} scores are missing"
-            raise ValueError(msg)
-        score_tables.append(scores)
-
-    diagram = Diagrams(
-        np.stack([scores.to_numpy() for scores in score_tables]),
-        diagram_names=dataset_order,
-        treatment_names=clusterer_order,
-        maximize_outcome=True,
-    )
-    options = {
-        "alpha": 0.05,
-        "adjustment": "holm",
-        "preamble": critdd_preamble(clusterer_order),
-        "axis_options": {
-            "cycle list": critdd_cycle_list(clusterer_order),
-            "width": r"\axisdefaultwidth",
-            "height": r"2.2*\axisdefaultheight",
-            "legend style": "draw=none,fill=none,at={(0.25, -0.05)},anchor=north,row sep=0.4cm,/tikz/every even column/.append style={column sep=0.5cm}",
-            "legend columns": "5",
-        },
-        "tikzpicture_options": {"treatment label/.style": "font=\\normalsize"},
-    }
-    stem = f"datasets_{metric}_cd_2d"
-    diagram.to_file(ROOT_DIR / "results" / "tables" / f"{stem}.tex", **options)
-    diagram.to_file(ROOT_DIR / "results" / "plots" / f"{stem}.pdf", **options)
-
-
 def main() -> None:
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
@@ -409,41 +320,27 @@ def main() -> None:
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
 
-    _plot_metric_table(
+    plot_metric_table(
         df,
         metric="v_measure_nearest",
         metric_label="V-Measure",
         filename="datasets_v_measure.pdf",
     )
-    _write_metric_heatmap(
+    write_metric_heatmap(
         df,
         metric="v_measure_nearest",
         statistic="mean",
     )
-    _write_metric_latex_table(
+    write_metric_latex_table(
         df,
         metric="v_measure_nearest",
     )
-    _write_combined_metric_table(df)
-    _write_metric_heatmap(
+    write_combined_metric_table(df)
+    write_metric_heatmap(
         df,
         metric="v_measure_nearest",
         statistic="std",
     )
-    _write_critical_difference_diagram(
-        df,
-        metric="v_measure_nearest",
-        metric_label="V-Measure",
-    )
-    _write_2d_critical_difference_diagram(
-        df,
-        metric="v_measure_nearest",
-        metric_label="V-Measure",
-    )
-    _write_metrics_critical_difference_diagram(df)
-    _plot_control_diagram(df)
-    for metric in ("ami_nearest", "ari_nearest"):
-        _write_2d_critical_difference_diagram(df, metric=metric, metric_label=METRICS[metric])
 
 
 if __name__ == "__main__":

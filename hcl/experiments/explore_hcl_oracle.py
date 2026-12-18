@@ -1,6 +1,3 @@
-"""Label-informed upper bound from choosing one gamma per dataset and metric."""
-
-import argparse
 import os
 from typing import Any
 
@@ -11,7 +8,6 @@ from hcl.core import HclHAC
 from hcl.definitions import ROOT_DIR
 from hcl.entity import DatasetManager
 from hcl.entity.dataset import DatasetFactory
-from hcl.experiments.explore_gamma_holdout import GAMMAS, SPLITS
 from hcl.utils import evaluate, gather, get_config, task
 from hcl.utils.data import prepare_data
 
@@ -23,23 +19,26 @@ def run(x: np.ndarray, y: np.ndarray, gamma: float, dataset_name: str, split: in
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default=get_config()["main_model"])
-    args = parser.parse_args()
+    gammas = np.linspace(0.001, 1.0, 100).tolist()
+    splits = 25
 
     jobs = []
-    manager = DatasetManager(args.model)
+    manager = DatasetManager(get_config()["main_model"])
     for dataset_name in get_config()["datasets"]:
         dataset = manager.get(DatasetFactory.from_string(dataset_name))
-        for split in range(SPLITS):
+        for split in range(splits):
             x, y = prepare_data(dataset.embeddings, dataset.labels, n=1000, seed=split)
-            for gamma in GAMMAS:
+            for gamma in gammas:
                 jobs.append(run(x, y, gamma, dataset_name, split))
 
     df = pd.DataFrame(gather(jobs, show_progress=True))
     os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
-    df["model_name"] = args.model
-    suffix = "" if args.model == get_config()["main_model"] else "_" + args.model.split("/")[-1].lower()
+    df["model_name"] = get_config()["main_model"]
+    suffix = (
+        ""
+        if get_config()["main_model"] == get_config()["main_model"]
+        else "_" + get_config()["main_model"].split("/")[-1].lower()
+    )
     df.to_csv(ROOT_DIR / "results" / "data" / f"explore_hcl_oracle_raw{suffix}.csv", index=False)
 
     metrics = ["v_measure_nearest", "ami_nearest", "ari_nearest"]
@@ -51,7 +50,7 @@ def main() -> None:
         rows.append(
             {
                 "clusterer_name": "HclOracle",
-                "model_name": args.model,
+                "model_name": get_config()["main_model"],
                 "dataset_name": dataset_name,
                 **best,
                 **{f"gamma_{m}": g for m, g in gammas.items()},

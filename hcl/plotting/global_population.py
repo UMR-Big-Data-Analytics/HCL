@@ -97,76 +97,6 @@ def create_dotted_globe(n_points=12000):
     return land_pts_3d, coastlines
 
 
-def custom_hcl_hac(X, k, gamma):
-    N = X.shape[0]
-    clusters = {i: [i] for i in range(N)}
-
-    sums = np.zeros((2 * N, 3))
-    sums[:N] = X
-    Ns = np.zeros(2 * N)
-    Ns[:N] = 1.0
-    Rs = np.zeros(2 * N)
-    Rs[:N] = 1.0
-    D = np.full((2 * N, 2 * N), np.inf)
-
-    for i in range(N):
-        S_ij = sums[i] + sums[i + 1 : N]
-        R_ij = np.linalg.norm(S_ij, axis=1)
-        N_ij = Ns[i] + Ns[i + 1 : N]
-        D[i, i + 1 : N] = (
-            N_ij * np.log(1 - R_ij / N_ij + gamma)
-            - Ns[i] * np.log(1 - Rs[i] / Ns[i] + gamma)
-            - Ns[i + 1 : N] * np.log(1 - Rs[i + 1 : N] / Ns[i + 1 : N] + gamma)
-        )
-
-    active = set(range(N))
-    next_id = N
-
-    while len(active) > k:
-        act_arr = np.array(list(active))
-        sub_D = D[np.ix_(act_arr, act_arr)]
-        min_idx = np.unravel_index(np.argmin(sub_D), sub_D.shape)
-        u, v = act_arr[min_idx[0]], act_arr[min_idx[1]]
-        if u > v:
-            u, v = v, u
-
-        sums[next_id] = sums[u] + sums[v]
-        Ns[next_id] = Ns[u] + Ns[v]
-        Rs[next_id] = np.linalg.norm(sums[next_id])
-        clusters[next_id] = clusters[u] + clusters[v]
-
-        active.remove(u)
-        active.remove(v)
-
-        act_list = list(active)
-        if act_list:
-            S_ia = sums[next_id] + sums[act_list]
-            R_ia = np.linalg.norm(S_ia, axis=1)
-            N_ia = Ns[next_id] + Ns[act_list]
-
-            dists = (
-                N_ia * np.log(1 - R_ia / N_ia + gamma)
-                - Ns[act_list] * np.log(1 - Rs[act_list] / Ns[act_list] + gamma)
-                - Ns[next_id] * np.log(1 - Rs[next_id] / Ns[next_id] + gamma)
-            )
-
-            for idx_a, a in enumerate(act_list):
-                D[min(next_id, a), max(next_id, a)] = dists[idx_a]
-
-        D[u, :] = np.inf
-        D[:, u] = np.inf
-        D[v, :] = np.inf
-        D[:, v] = np.inf
-        active.add(next_id)
-        next_id += 1
-
-    labels = np.zeros(N, dtype=int)
-    for lbl, cluster_id in enumerate(active):
-        for pt in clusters[cluster_id]:
-            labels[pt] = lbl
-    return labels
-
-
 def align_labels(labels_ref, labels_target):
     k = max(labels_ref.max(), labels_target.max()) + 1
     cost_matrix = np.zeros((k, k))
@@ -190,7 +120,8 @@ if __name__ == "__main__":
 
     labels_hcl = {}
     for g in gammas:
-        lbls = custom_hcl_hac(X_earth, K_CLUSTERS, g)
+        hcl = HclHAC(n_clusters=K_CLUSTERS, gamma=g, linkage_fn="hcl")
+        lbls = hcl.fit_predict(X_earth) - 1
         labels_hcl[g] = align_labels(labels_ward, lbls)
 
     views = [
@@ -204,7 +135,7 @@ if __name__ == "__main__":
     spacing_in = 0.15
     fig_w = 8.0
     side_in = 0.02  # left/right margin
-    title_in = 0.45  # room for the two-line column titles
+    title_in = 0.62  # room for the two-line column titles
     bottom_in = 0.02
     avail_w = fig_w - 2 * side_in
     ax_side = (avail_w - spacing_in * (n_cols - 1)) / n_cols
@@ -223,6 +154,15 @@ if __name__ == "__main__":
         wspace=wspace,
         hspace=hspace,
     )
+
+    def column_title(col: int, title: str, subtitle: str | None = None) -> None:
+        # Place the titles in figure coordinates so that all HCL headlines share the same baseline
+        bbox = gs[0, col].get_position(fig)
+        x = (bbox.x0 + bbox.x1) / 2
+        y = 1 - 0.02 / fig_h
+        fig.text(x, y, title, fontsize=16, ha="center", va="top")
+        if subtitle is not None:
+            fig.text(x, y - 0.30 / fig_h, subtitle, fontsize=16, ha="center", va="top")
 
     # The sphere is enlarged inside each axes via the box aspect zoom, so no
     # extra axes overlap is needed.
@@ -296,7 +236,7 @@ if __name__ == "__main__":
                     zorder=-1,
                 )
 
-        ax = fig.add_subplot(gs[i_v, 0], projection="3d")
+        ax = fig.add_subplot(gs[i_v, n_cols - 1], projection="3d")
         _expand(ax)
         render_map_context(ax)
         ax.scatter(
@@ -314,13 +254,13 @@ if __name__ == "__main__":
         ax.view_init(elev=elev, azim=azim)
 
         if i_v == 0:
-            ax.set_title("Spherical Ward\nHCL, $\\gamma=100$", fontsize=16, pad=4)
+            column_title(n_cols - 1, "HCL$_{\\gamma=1000}$", "Spherical Ward")
         # ax.text2D(0.0, 0.5, view_name, transform=ax.transAxes, fontsize=16, rotation=90, va='center', ha='right', weight='bold')
 
         for i_g, g in enumerate(gammas):
             labels_hcl_vis = labels_hcl[g][vis_data_mask]
 
-            ax = fig.add_subplot(gs[i_v, i_g + 1], projection="3d")
+            ax = fig.add_subplot(gs[i_v, n_cols - 2 - i_g], projection="3d")
             _expand(ax)
             render_map_context(ax)
             ax.scatter(
@@ -338,7 +278,7 @@ if __name__ == "__main__":
             ax.view_init(elev=elev, azim=azim)
 
             if i_v == 0:
-                ax.set_title(f"HCL\n$\\gamma={g}$", fontsize=16, pad=4)
+                column_title(n_cols - 2 - i_g, f"HCL$_{{\\gamma={g}}}$")
 
     plt.savefig(
         ROOT_DIR / "results" / "plots" / "global_population_real_data_europe.pdf",

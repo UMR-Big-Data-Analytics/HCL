@@ -52,15 +52,13 @@ def run(
     }
 
 
-# Uniform on a log scale for the correlation; HCL converges to spherical Ward only for gamma well above 1
-LOG_GAMMAS = np.logspace(-3, 3, 25).tolist()
-# Linear grid for the skewness of small gammas
-LINEAR_GAMMAS = [g for g in np.linspace(0.001, 1.0, 100).tolist() if g <= 0.1]
-
-
 def main():
     config = get_config()
-    gammas = sorted(set(LOG_GAMMAS + LINEAR_GAMMAS))
+    # Uniform on a log scale for the correlation; HCL converges to spherical Ward only for gamma well above 1
+    log_gammas = np.logspace(-3, 3, 25).tolist()
+    # Linear grid for the skewness of small gammas
+    linear_gammas = [g for g in np.linspace(0.001, 1.0, 100).tolist() if g <= 0.1]
+    gammas = sorted(set(log_gammas + linear_gammas))
     n_splits = 5
     results = []
     for dataset_name in config["datasets"]:

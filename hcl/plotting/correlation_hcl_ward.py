@@ -6,7 +6,6 @@ from matplotlib import pyplot as plt
 
 from hcl.definitions import ROOT_DIR
 from hcl.entity.dataset import TextDatasets
-from hcl.experiments.explore_hcl_ward import LINEAR_GAMMAS, LOG_GAMMAS
 from hcl.plotting.consts import (
     DATASET_ORDER,
     DATASET_PALETTE,
@@ -19,6 +18,9 @@ from hcl.plotting.consts import (
 
 def main():
     setup_publication_style()
+    log_gammas = np.logspace(-3, 3, 25).tolist()
+    linear_gammas = [g for g in np.linspace(0.001, 1.0, 100).tolist() if g <= 0.1]
+
     # n_markers = 20
     datasets = [
         TextDatasets.BUILT_BENCH_CLUSTERING_P2P,
@@ -38,7 +40,7 @@ def main():
     df = df[df["dataset_name"].isin(dataset_names)]
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     df_mean = df.groupby(["dataset_label", "gamma"], as_index=False).mean(numeric_only=True)
-    df_log = df_mean[np.isclose(df_mean["gamma"].to_numpy()[:, None], LOG_GAMMAS).any(axis=1)]
+    df_log = df_mean[np.isclose(df_mean["gamma"].to_numpy()[:, None], log_gammas).any(axis=1)]
     # gammas = sorted(df_mean["gamma"].unique().tolist())
     # new_gammas = []
     # for i in range(n_markers):
@@ -70,7 +72,7 @@ def main():
 
     fig, ax = plt.subplots(figsize=figure_size(columns=1, scale=0.55), layout="constrained")
     df_skew = df.groupby(["dataset_label", "gamma"], as_index=False).mean(numeric_only=True)
-    df_skew = df_skew[np.isclose(df_skew["gamma"].to_numpy()[:, None], LINEAR_GAMMAS).any(axis=1)]
+    df_skew = df_skew[np.isclose(df_skew["gamma"].to_numpy()[:, None], linear_gammas).any(axis=1)]
 
     sns.lineplot(
         data=df_skew,

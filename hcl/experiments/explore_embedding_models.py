@@ -1,4 +1,3 @@
-import math
 import os
 from typing import Any
 
@@ -10,7 +9,7 @@ from sklearn.pipeline import Pipeline
 from hcl.baselines import VonMisesFisherMixture
 from hcl.core import HclHAC
 from hcl.definitions import ROOT_DIR
-from hcl.entity import DatasetManager, TextDatasets
+from hcl.entity import DatasetManager
 from hcl.entity.clusterer import Clusterer
 from hcl.entity.dataset import DatasetFactory
 from hcl.experiments.methods import HCL_VARIANT_NAMES, METHODS
@@ -59,53 +58,6 @@ def run(
     return {**result.to_dict(), "model_name": model_name, "split": split}
 
 
-def embedding_models_over_k():
-    config = get_config()
-    all_results = []
-    jobs = []
-    hdbscan_params = pd.read_csv(ROOT_DIR / "results" / "data" / "hdbscan_params.csv")
-
-    datasets = [
-        (TextDatasets.DBPEDIA_14, "DBPedia"),
-        (TextDatasets.BUILT_BENCH_CLUSTERING_P2P, "BuiltBenchP2P"),
-        (TextDatasets.CLUSTREC_COVID, "ClusTREC-Covid"),
-        (TextDatasets.WIKICITIES, "WikiCities"),
-    ]
-    for i, (dataset, dataset_name) in enumerate(datasets):
-        row = hdbscan_params[hdbscan_params["dataset"] == dataset_name].iloc[0]
-        min_cluster_size = int(row["min_cluster_size"])
-
-        for model_name in config["models"]:
-            # Load only labels in the main process (embeddings stay mmap'd on demand in workers).
-            y = DatasetManager(model_name).get(dataset).labels
-            true_k = np.unique(y).shape[0]
-            # Free the label array; the TextDataset shell stays cached but is cheap.
-            del y
-            for method_name, _ in METHODS:
-                for k in np.arange(2, 2 * true_k, math.ceil(true_k / 10)):
-                    jobs.append(
-                        run(
-                            method_name=method_name,
-                            dataset_id=dataset.value.technical_name,
-                            dataset_name=dataset_name,
-                            model_name=model_name,
-                            n_clusters=int(k),
-                            min_cluster_size=min_cluster_size,
-                        )
-                    )
-
-        # Use the default loky (process) backend so workers are not limited by the GIL.
-        # With mmap_mode='r' in TextDataset.embeddings the OS page cache is shared
-        # across worker processes, so the embedding arrays are not duplicated in RAM.
-        if i % 5 == 0:
-            results = gather(jobs, show_progress=True)
-            all_results.extend(results)
-            jobs = []
-    df = pd.DataFrame(all_results)
-    os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
-    df.to_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models_k.csv", index=False)
-
-
 def embedding_models():
     config = get_config()
     all_results = []
@@ -130,11 +82,6 @@ def embedding_models():
                             min_cluster_size=min_cluster_size,
                         )
                     )
-
-        # if i % 5 == 0:
-        #     results = gather(jobs, show_progress=True)
-        #     all_results.extend(results)
-        #     jobs = []
 
     results = gather(jobs, show_progress=True)
     all_results.extend(results)

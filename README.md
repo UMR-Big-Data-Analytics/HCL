@@ -2,6 +2,7 @@
 
 Hyperspherical
 Concentration-Aware Linkage for Hierarchical Clustering for text embeddings derived from a von-Mises Fisher distribution.
+
 ## Installation
 
 The project requires Python 3.14 or newer. With [uv](https://docs.astral.sh/uv/):

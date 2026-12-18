@@ -87,36 +87,7 @@ CLUSTERER_TIKZ_MARKS: dict[str, str] = {
 HDBSCAN_LABEL = "HDBSCAN$^+$"
 
 
-def critdd_color_name(label: object) -> str:
-    """Return a LaTeX-safe colour name for *label* (TeX macros cannot contain punctuation)."""
-    return "cd" + "".join(character for character in str(label) if character.isalnum())
-
-
-def critdd_preamble(labels: Sequence[object]) -> str:
-    r"""Return ``\definecolor`` declarations for *labels* in the shared palette."""
-    return "\n".join(
-        f"\\definecolor{{{critdd_color_name(label)}}}{{HTML}}{{{CLUSTERER_COLORS[str(label)]}}}"
-        for label in labels
-        if str(label) in CLUSTERER_COLORS
-    )
-
-
-def critdd_cycle_list(labels: Sequence[object]) -> str:
-    """Return a pgfplots cycle list that matches the shared colours and marks."""
-    entries = []
-    for label in labels:
-        color = critdd_color_name(label)
-        mark = CLUSTERER_TIKZ_MARKS.get(str(label), "*")
-        entries.append(f"{{{color},mark={mark}}}")
-    return ",".join(entries)
-
-
 def clusterer_label_order(present: set[str]) -> list[str]:
-    """Return display labels in canonical order, filtered to those present in *present*.
-
-    *present* may contain either algorithm names (keys of CLUSTERER_LABELS) or
-    display labels (values).  Unknown entries are appended in sorted order.
-    """
     known_labels = list(CLUSTERER_LABELS.values())
     # Support callers that pass a set of display labels directly.
     if present and next(iter(present)) in known_labels:
@@ -134,7 +105,6 @@ DATASET_PALETTE = dict(zip(DATASET_ORDER, _DATASET_COLORS, strict=False))
 
 
 def dataset_display_name(dataset_name: object) -> str:
-    """Return the canonical display name for a dataset identifier or label."""
     name = str(dataset_name)
     return DatasetFactory.get_dataset_name_map().get(name, name.rsplit("/", maxsplit=1)[-1])
 
@@ -227,7 +197,7 @@ def save_figure(fig: Figure, path: Path | str) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     backend = "pgf" if plt.rcParams["text.usetex"] else None
-    fig.savefig(path, backend=backend)
+    fig.savefig(path, backend=backend, bbox_inches="tight")
 
 
 MODEL_LABELS = {

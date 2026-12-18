@@ -1,10 +1,8 @@
 import os
-import subprocess
 
 import numpy as np
 import pandas as pd
 import scienceplots  # noqa
-from critdd import Diagrams
 from matplotlib import pyplot as plt
 
 from hcl.definitions import ROOT_DIR
@@ -14,8 +12,6 @@ from hcl.plotting.consts import (
     MODEL_LABELS,
     categorical_palette,
     clusterer_label_order,
-    critdd_cycle_list,
-    critdd_preamble,
     dataset_display_name,
     figure_size,
     page_aspect_limit,
@@ -25,7 +21,7 @@ from hcl.plotting.consts import (
 from hcl.plotting.latex_table import style_top3_latex
 
 
-def _prepare_embedding_model_df() -> pd.DataFrame:
+def prepare_embedding_model_df() -> pd.DataFrame:
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models.csv")
     df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
     # Results produced before the method was renamed from vMF to HCL.
@@ -36,41 +32,15 @@ def _prepare_embedding_model_df() -> pd.DataFrame:
     return df
 
 
-def _model_order(df: pd.DataFrame) -> list[str]:
+def get_model_order(df: pd.DataFrame) -> list[str]:
     return [MODEL_LABELS[name] for name in MODEL_LABELS if name in set(df["model_name"].unique())]
 
 
-def _clusterer_order(df: pd.DataFrame) -> list[str]:
+def get_clusterer_order(df: pd.DataFrame) -> list[str]:
     return clusterer_label_order(set(df["clusterer_label"].unique()))
 
 
-def _save_critdd_diagram(diagram: Diagrams, path: str, treatment_names: list[str]) -> None:
-    tikz = diagram.to_str(
-        alpha=0.05,
-        adjustment="holm",
-        reverse_x=True,
-        as_document=True,
-        preamble=critdd_preamble(treatment_names),
-        axis_options={"cycle list": critdd_cycle_list(treatment_names)},
-    )
-    output = ROOT_DIR / "results" / "plots" / path
-    tex_path = output.with_suffix(".critdd.tex")
-    tex_path.write_text(tikz)
-    subprocess.run(
-        [
-            "latexmk",
-            "-pdf",
-            "-interaction=nonstopmode",
-            f"-output-directory={tex_path.parent}",
-            str(tex_path),
-        ],
-        check=True,
-    )
-    pdf_path = tex_path.with_suffix(".pdf")
-    pdf_path.replace(output)
-
-
-def _plot_grid(df: pd.DataFrame, *, normalize: bool, filename: str) -> None:
+def plot_grid(df: pd.DataFrame, *, normalize: bool, filename: str) -> None:
     clusterer_order = clusterer_label_order(set(df["clusterer_name"].unique()))
     clusterer_palette = categorical_palette(clusterer_order)
     model_order = [MODEL_LABELS[name] for name in MODEL_LABELS if name in set(df["model_name"].unique())]
@@ -142,24 +112,11 @@ def _plot_grid(df: pd.DataFrame, *, normalize: bool, filename: str) -> None:
     save_figure(fig, ROOT_DIR / "results" / "plots" / filename)
 
 
-def embedding_models_over_k():
-    df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_embedding_models_k.csv")
-    df["dataset_label"] = df["dataset_name"].map(dataset_display_name)
-    # Results produced before the method was renamed from vMF to HCL.
-    df["clusterer_name"] = df["clusterer_name"].replace({"VmfHAC": "HclHAC"})
-    df["clusterer_label"] = df["clusterer_name"].map(CLUSTERER_LABELS).fillna(df["clusterer_name"])
-    df["model_label"] = df["model_name"].map(MODEL_LABELS).fillna(df["model_name"])
-
-    _plot_grid(df, normalize=False, filename="embedding_models.pdf")
-    _plot_grid(df, normalize=True, filename="embedding_models_normalized.pdf")
-
-
-def _model_tick_labels(model_order: list[str]) -> list[str]:
+def model_tick_labels(model_order: list[str]) -> list[str]:
     return [f"{label}" for label in model_order]
 
 
-def _rank_table(df: pd.DataFrame) -> pd.DataFrame:
-    """Per dataset and split, rank the methods, then average the ranks per dataset."""
+def rank_table(df: pd.DataFrame) -> pd.DataFrame:
     ranks = df[["dataset_label", "split", "model_label", "clusterer_label", "v_measure_effective"]].copy()
     ranks["rank"] = ranks.groupby(["dataset_label", "split", "model_label"])["v_measure_effective"].rank(
         ascending=False, method="average"
@@ -167,10 +124,9 @@ def _rank_table(df: pd.DataFrame) -> pd.DataFrame:
     return ranks.groupby(["dataset_label", "model_label", "clusterer_label"])["rank"].mean().reset_index()
 
 
-def _plot_level_and_order(df: pd.DataFrame) -> None:
-    """Two panels: the embedding model shifts the score level but keeps the method order."""
-    model_order = _model_order(df)
-    clusterer_order = _clusterer_order(df)
+def plot_level_and_order(df: pd.DataFrame) -> None:
+    model_order = get_model_order(df)
+    clusterer_order = get_clusterer_order(df)
     palette = categorical_palette(clusterer_order)
 
     score = df.groupby(["dataset_label", "model_label", "clusterer_label"])["v_measure_effective"].mean().reset_index()
@@ -178,7 +134,7 @@ def _plot_level_and_order(df: pd.DataFrame) -> None:
         index=clusterer_order, columns=model_order
     )
     order = (
-        _rank_table(df)
+        rank_table(df)
         .pivot_table(index="clusterer_label", columns="model_label", values="rank")
         .reindex(index=clusterer_order, columns=model_order)
     )
@@ -219,10 +175,9 @@ def _plot_level_and_order(df: pd.DataFrame) -> None:
     plt.close(fig)
 
 
-def _write_level_table(df: pd.DataFrame) -> None:
-    """Rows are methods and columns embedding models, so the top-3 is read down each column."""
-    model_order = _model_order(df)
-    clusterer_order = _clusterer_order(df)
+def write_level_table(df: pd.DataFrame) -> None:
+    model_order = get_model_order(df)
+    clusterer_order = get_clusterer_order(df)
     dataset_means = (
         df.groupby(["dataset_label", "model_label", "clusterer_label"])["v_measure_effective"].mean().reset_index()
     )
@@ -260,39 +215,13 @@ def _write_level_table(df: pd.DataFrame) -> None:
     appendix_path.write_text(appendix_latex, encoding="utf-8")
 
 
-def _write_cd_diagram(df: pd.DataFrame) -> None:
-    """One critical-difference diagram per embedding model, over all dataset/split observations."""
-    model_order = _model_order(df)
-    clusterer_order = _clusterer_order(df)
-    scores = []
-    for model_label in model_order:
-        panel = df[df["model_label"] == model_label][
-            ["dataset_label", "split", "clusterer_label", "v_measure_effective"]
-        ]
-        pivot = (
-            panel.pivot(index=["dataset_label", "split"], columns="clusterer_label", values="v_measure_effective")
-            .reindex(columns=clusterer_order)
-            .dropna()
-        )
-        scores.append(pivot.to_numpy())
-    diagram = Diagrams(
-        scores,
-        diagram_names=model_order,
-        treatment_names=clusterer_order,
-        maximize_outcome=True,
-    )
-    _save_critdd_diagram(diagram, "embedding_models_cd_2d.pdf", clusterer_order)
-
-
 def embedding_models():
-    df = _prepare_embedding_model_df()
-    _plot_level_and_order(df)
-    _write_level_table(df)
-    _write_cd_diagram(df)
+    df = prepare_embedding_model_df()
+    plot_level_and_order(df)
+    write_level_table(df)
 
 
 if __name__ == "__main__":
     setup_publication_style()
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
     embedding_models()
-    # embedding_models_over_k()

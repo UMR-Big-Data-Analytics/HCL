@@ -9,6 +9,9 @@ EXPERIMENT_MODULES = [
     "hcl.experiments.explore_kappa_approximations",
     "hcl.experiments.explore_hcl_ward",
     "hcl.experiments.explore_gamma_linkage_behavior",
+    "hcl.experiments.explore_hierarchy_quality",
+    "hcl.experiments.explore_hcl_oracle",
+    "hcl.experiments.explore_hcl_skewness",
 ]
 
 PLOTTING_MODULES = [
@@ -22,10 +25,11 @@ PLOTTING_MODULES = [
     "hcl.plotting.scalability",
     "hcl.plotting.kappa_approximations",
     "hcl.plotting.global_population",
+    "hcl.plotting.hierarchy_quality",
 ]
 
 
-def _run_modules(modules: list[str], kind: str) -> None:
+def run_modules(modules: list[str], kind: str) -> None:
     failed_modules: list[str] = []
     for module in modules:
         print(f"Running {module}...")
@@ -39,8 +43,8 @@ def _run_modules(modules: list[str], kind: str) -> None:
 
 
 def run_all_experiments() -> None:
-    _run_modules(EXPERIMENT_MODULES, "experiment")
+    run_modules(EXPERIMENT_MODULES, "experiment")
 
 
 def run_all_plots() -> None:
-    _run_modules(PLOTTING_MODULES, "plotting")
+    run_modules(PLOTTING_MODULES, "plotting")

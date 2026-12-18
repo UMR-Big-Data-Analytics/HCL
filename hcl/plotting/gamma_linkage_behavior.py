@@ -81,7 +81,7 @@ def linkage_trees():
     save_figure(fig, ROOT_DIR / "results" / "plots" / "linkage_tree_dbpedia.pdf")
 
 
-def main():
+def linkage_behavior():
     os.makedirs(ROOT_DIR / "results" / "plots", exist_ok=True)
 
     df = pd.read_csv(ROOT_DIR / "results" / "data" / "explore_gamma_linkage_behavior.csv")
@@ -157,4 +157,4 @@ def main():
 if __name__ == "__main__":
     setup_publication_style()
     linkage_trees()
-    main()
+    linkage_behavior()

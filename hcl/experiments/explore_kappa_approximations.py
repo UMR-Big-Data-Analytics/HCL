@@ -1,14 +1,3 @@
-"""Compare approximations of the vMF normalization constant as linkage criteria.
-
-- large kappa (DLMF 10.40.1): HCL
-- uniform expansion (DLMF 10.41.3) with the profile likelihood; equivalent to Gaussian VII up to a negligible
-  lower-order term
-- kappa estimate of Banerjee et al. (2005) with the uniform expansion of the Bessel function (DLMF 10.41.3);
-  the mean resultant length is capped at 1 - delta because kappa is infinite for singletons
-
-Also writes the accuracy of the kappa estimates compared to the exact maximum likelihood estimate.
-"""
-
 import os
 from typing import Any
 
@@ -25,16 +14,6 @@ from hcl.utils import evaluate
 from hcl.utils.config import get_config
 from hcl.utils.data import random_subset
 from hcl.utils.parallel import gather, task
-
-SPLITS = 25
-VARIANTS = [
-    ("HCL", "hcl", 0.075),
-    ("Gaussian VII", "gaussian_vii", 0.5),
-    ("Banerjee (delta=0.01)", "banerjee", 0.01),
-    ("Banerjee (delta=0.02)", "banerjee", 0.02),
-    ("Banerjee (delta=0.075)", "banerjee", 0.075),
-]
-R_BARS = [0.3, 0.6, 0.8, 0.9, 0.95]
 
 
 @task
@@ -56,6 +35,7 @@ def exact_kappa(r_bar: float, d: int) -> float:
 
 
 def kappa_accuracy(d: int) -> pd.DataFrame:
+    R_BARS = [0.3, 0.6, 0.8, 0.9, 0.95]
     rows = []
     for r_bar in R_BARS:
         rows.append(
@@ -72,12 +52,20 @@ def kappa_accuracy(d: int) -> pd.DataFrame:
 
 def main():
     config = get_config()
+    splits = 25
+    variants = [
+        ("HCL", "hcl", 0.075),
+        ("Gaussian VII", "gaussian_vii", 0.5),
+        ("Banerjee (delta=0.01)", "banerjee", 0.01),
+        ("Banerjee (delta=0.02)", "banerjee", 0.02),
+        ("Banerjee (delta=0.075)", "banerjee", 0.075),
+    ]
     jobs = [
         run(name, linkage_fn, gamma, model_name, dataset_name, split)
         for model_name in config["models"]
         for dataset_name in config["datasets"]
-        for split in range(SPLITS)
-        for name, linkage_fn, gamma in VARIANTS
+        for split in range(splits)
+        for name, linkage_fn, gamma in variants
     ]
     os.makedirs(ROOT_DIR / "results" / "data", exist_ok=True)
     pd.DataFrame(gather(jobs, show_progress=True)).to_csv(
